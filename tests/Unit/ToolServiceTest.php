@@ -243,6 +243,19 @@ describe('Tool Service', function () {
             expect($result)->toContain('nes')
                 ->and($result)->toContain('super-mario-bros-3');
         });
+
+        it('prefers stored slug when it differs from Str::slug(title)', function () {
+            $console = ['short_name' => 'atari2600'];
+            $game = [
+                'title' => 'E.T. the Extra-Terrestrial',
+                'slug' => 'e-t-the-extra-terrestrial',
+            ];
+
+            $result = Tool::gameRoute($console, $game);
+
+            expect($result)->toContain('e-t-the-extra-terrestrial')
+                ->and($result)->not->toContain('et-the-extra-terrestrial');
+        });
     });
     
     describe('Username Generation', function () {
