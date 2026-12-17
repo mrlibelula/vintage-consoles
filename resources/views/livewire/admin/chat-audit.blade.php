@@ -199,7 +199,7 @@
                                                         {{ $room['last_preview'] }}
                                                     </span>
                                                     @if (count($room['participants'] ?? []) > 1)
-                                                        <div class="mt-1 truncate text-sm text-cod-gray-400 dark:text-cod-gray-500" title="{{ implode(', ', $room['participants']) }}">
+                                                        <div class="mt-1 truncate text-sm text-sky-600 dark:text-sky-400" title="{{ implode(', ', $room['participants']) }}">
                                                             {{ implode(', ', $room['participants']) }}
                                                         </div>
                                                     @endif
