@@ -249,7 +249,7 @@ describe('Chat activity listing', function () {
         seedChatRooms();
         $admin = chatAdmin();
 
-        Livewire::actingAs($admin)
+        $component = Livewire::actingAs($admin)
             ->test(ChatAudit::class)
             ->call('selectRoom', '1.10')
             ->assertSet('selectedKey', '1.10')
@@ -261,6 +261,12 @@ describe('Chat activity listing', function () {
             ->assertSee('Boss fight time')
             ->assertSee('1.10.json')
             ->assertSeeHtml('wire:poll.visible.5s="refreshActivity"');
+
+        $selectedMessages = collect($component->viewData('selectedMessages'))
+            ->pluck('message')
+            ->all();
+
+        expect($selectedMessages)->toBe(['Ready for stage 3?', 'Boss fight time']);
     });
 
     it('toggles sorting by column ascending and descending', function () {

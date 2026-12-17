@@ -216,10 +216,10 @@ class ChatAudit extends Component
             ));
 
             usort($messages, function (array $a, array $b) {
-                return strcmp((string) ($b['timestamp'] ?? ''), (string) ($a['timestamp'] ?? ''));
+                return strcmp((string) ($a['timestamp'] ?? ''), (string) ($b['timestamp'] ?? ''));
             });
 
-            $last = $messages[0] ?? null;
+            $last = $messages === [] ? null : $messages[array_key_last($messages)];
             $game = $games->get($meta['key']);
             $console = $consoles->get($meta['console_id']);
 
@@ -298,10 +298,14 @@ class ChatAudit extends Component
 
             $room['participants'] = $participants;
 
+            $latestMessage = $room['messages'] === []
+                ? null
+                : $room['messages'][array_key_last($room['messages'])];
+
             if ($room['last_preview'] === null) {
                 $room['last_author'] = null;
-            } elseif (! empty($room['messages'][0]['display_name'])) {
-                $room['last_author'] = (string) $room['messages'][0]['display_name'];
+            } elseif (! empty($latestMessage['display_name'])) {
+                $room['last_author'] = (string) $latestMessage['display_name'];
             } elseif ($room['last_user_id'] !== null) {
                 $room['last_author'] = $users->get($room['last_user_id'])?->name
                     ?? ('User #'.$room['last_user_id']);
