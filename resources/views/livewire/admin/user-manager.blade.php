@@ -106,6 +106,11 @@
                                 @endif
                             </div>
                             <div class="text-xl text-cod-gray-600 dark:text-cod-gray-400 truncate">{{ $user->email }}</div>
+                            <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 mt-0.5">
+                                Registered {{ $user->created_at?->timezone(config('app.timezone'))->format('M j, Y') ?? '—' }}
+                                <span class="text-cod-gray-400 dark:text-cod-gray-500">·</span>
+                                {{ $user->created_at?->timezone(config('app.timezone'))->format('H:i') ?? '' }}
+                            </div>
                         </div>
 
                         <div class="flex items-center gap-3 shrink-0">

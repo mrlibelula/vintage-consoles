@@ -45,6 +45,18 @@ describe('Access control', function () {
             ->assertSeeLivewire('admin.user-manager')
             ->assertSee('User Manager');
     });
+
+    it('shows when each user registered', function () {
+        $admin = userManagerAdmin();
+        $admin->forceFill([
+            'created_at' => now()->setTimezone(config('app.timezone'))->setDate(2024, 3, 15)->setTime(14, 30),
+        ])->save();
+
+        $this->actingAs($admin)->get('/admin/users')
+            ->assertOk()
+            ->assertSee('Registered Mar 15, 2024')
+            ->assertSee('14:30');
+    });
 });
 
 describe('User listing', function () {
