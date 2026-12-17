@@ -53,6 +53,110 @@
             </div>
         </div>
 
+        {{-- User highlights --}}
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+            <div class="rounded-lg bg-cod-gray-50 dark:bg-cod-gray-800 shadow px-4 py-3">
+                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 mb-2">Most active</div>
+                <div class="space-y-2">
+                    @forelse ($userHighlights['most_active'] as $row)
+                        <div wire:key="most-active-{{ $row->user_id }}" class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <button
+                                    type="button"
+                                    wire:click="filterBySearch(@js($row->user?->name ?? ''))"
+                                    class="text-xl text-cod-gray-900 dark:text-cod-gray-100 truncate hover:underline text-left"
+                                >
+                                    {{ $row->user?->name ?? ('User #'.$row->user_id) }}
+                                </button>
+                                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 tabular-nums">
+                                    {{ $row->visits }} visit{{ (int) $row->visits === 1 ? '' : 's' }}
+                                </div>
+                            </div>
+                            @if ($row->user?->name)
+                                <a
+                                    href="{{ route('admin.chats', ['view' => 'messages', 'q' => $row->user->name]) }}"
+                                    class="shrink-0 text-base text-rose-700 dark:text-rose-300 hover:underline"
+                                >
+                                    Chats
+                                </a>
+                            @endif
+                        </div>
+                    @empty
+                        <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">No registered visits.</div>
+                    @endforelse
+                </div>
+            </div>
+
+            <div class="rounded-lg bg-cod-gray-50 dark:bg-cod-gray-800 shadow px-4 py-3">
+                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 mb-2">Recent users</div>
+                <div class="space-y-2">
+                    @forelse ($userHighlights['recent'] as $row)
+                        <div wire:key="recent-user-{{ $row->user_id }}" class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <button
+                                    type="button"
+                                    wire:click="filterBySearch(@js($row->user?->name ?? ''))"
+                                    class="text-xl text-cod-gray-900 dark:text-cod-gray-100 truncate hover:underline text-left"
+                                >
+                                    {{ $row->user?->name ?? ('User #'.$row->user_id) }}
+                                </button>
+                                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">
+                                    @php
+                                        try {
+                                            $seen = \Illuminate\Support\Carbon::parse($row->last_seen_at)->timezone(config('app.timezone'));
+                                        } catch (\Throwable) {
+                                            $seen = null;
+                                        }
+                                    @endphp
+                                    {{ $seen?->format('M j, Y H:i') ?? '—' }}
+                                </div>
+                            </div>
+                            @if ($row->user?->name)
+                                <a
+                                    href="{{ route('admin.chats', ['view' => 'messages', 'q' => $row->user->name]) }}"
+                                    class="shrink-0 text-base text-rose-700 dark:text-rose-300 hover:underline"
+                                >
+                                    Chats
+                                </a>
+                            @endif
+                        </div>
+                    @empty
+                        <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">No recent users.</div>
+                    @endforelse
+                </div>
+            </div>
+
+            <div class="rounded-lg bg-cod-gray-50 dark:bg-cod-gray-800 shadow px-4 py-3">
+                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 mb-2">New users</div>
+                <div class="space-y-2">
+                    @forelse ($userHighlights['new_users'] as $user)
+                        <div wire:key="new-user-{{ $user->id }}" class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <button
+                                    type="button"
+                                    wire:click="filterBySearch(@js($user->name))"
+                                    class="text-xl text-cod-gray-900 dark:text-cod-gray-100 truncate hover:underline text-left"
+                                >
+                                    {{ $user->name }}
+                                </button>
+                                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">
+                                    Joined {{ $user->created_at?->timezone(config('app.timezone'))->format('M j, Y') ?? '—' }}
+                                </div>
+                            </div>
+                            <a
+                                href="{{ route('admin.chats', ['view' => 'messages', 'q' => $user->name]) }}"
+                                class="shrink-0 text-base text-rose-700 dark:text-rose-300 hover:underline"
+                            >
+                                Chats
+                            </a>
+                        </div>
+                    @empty
+                        <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">No users yet.</div>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
         {{-- Filters --}}
         <div class="bg-cod-gray-50 dark:bg-cod-gray-800 shadow rounded-lg p-4 mb-6">
             <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">

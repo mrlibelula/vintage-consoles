@@ -54,13 +54,19 @@ function seedChatRooms(): array
         'email' => 'chatplayer@example.com',
     ]);
 
+    $xivitent = User::factory()->create([
+        'id' => 51,
+        'name' => 'Xivitent',
+        'email' => 'negativefourluvz@gmail.com',
+    ]);
+
     $today = now()->format('Y-m-d H:i:s');
     $yesterday = now()->subDay()->format('Y-m-d H:i:s');
 
     Storage::disk('data')->put('chat/1.10.json', json_encode([
         [
             'id' => 1,
-            'user_id' => $player->id,
+            'user_id' => $xivitent->id,
             'message' => 'Ready for stage 3?',
             'timestamp' => $yesterday,
         ],
@@ -84,7 +90,7 @@ function seedChatRooms(): array
 
     Storage::disk('data')->put('chat/1.999.json', '[]');
 
-    return compact('nes', 'snes', 'contra', 'mario', 'player');
+    return compact('nes', 'snes', 'contra', 'mario', 'player', 'xivitent');
 }
 
 describe('Access control', function () {
@@ -120,6 +126,7 @@ describe('Chat activity listing', function () {
             ->assertSee('Super Mario World')
             ->assertSee('Chat Player')
             ->assertSee('Boss fight time')
+            ->assertSee('Xivitent')
             ->assertSee('Guest')
             ->assertSee('Yoshi is the best')
             ->assertDontSee('.json')
@@ -175,6 +182,47 @@ describe('Chat activity listing', function () {
             ->assertDontSee('Super Mario World');
     });
 
+    it('finds rooms by non-latest participant name and email', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->set('search', 'Xivitent')
+            ->assertSee('Contra')
+            ->assertDontSee('Super Mario World');
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->set('search', 'negativefourluvz@gmail.com')
+            ->assertSee('Contra')
+            ->assertDontSee('Super Mario World');
+    });
+
+    it('switches to all messages view and filters by user', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        $component = Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->call('setView', 'messages')
+            ->assertSet('view', 'messages')
+            ->assertSet('sortBy', 'timestamp')
+            ->assertSee('Ready for stage 3?')
+            ->assertSee('Boss fight time')
+            ->assertSee('Yoshi is the best');
+
+        $component->call('filterByUser', 'Xivitent')
+            ->assertSet('search', 'Xivitent')
+            ->assertSet('view', 'messages')
+            ->assertSee('Ready for stage 3?')
+            ->assertDontSee('Boss fight time')
+            ->assertDontSee('Yoshi is the best');
+
+        expect($component->viewData('flatMessages'))->toHaveCount(1)
+            ->and($component->viewData('flatMessages')->first()['display_name'])->toBe('Xivitent');
+    });
+
     it('opens a room and shows hydrated user messages', function () {
         seedChatRooms();
         $admin = chatAdmin();
@@ -185,6 +233,8 @@ describe('Chat activity listing', function () {
             ->assertSet('selectedKey', '1.10')
             ->assertSee('Chat Player')
             ->assertSee('chatplayer@example.com')
+            ->assertSee('Xivitent')
+            ->assertSee('negativefourluvz@gmail.com')
             ->assertSee('Ready for stage 3?')
             ->assertSee('Boss fight time')
             ->assertSee('1.10.json')

@@ -143,8 +143,12 @@ describe('Visitor audit filters', function () {
         Livewire::actingAs($admin)
             ->test(VisitorAudit::class)
             ->set('visitorType', 'guest')
-            ->assertDontSee('Player One')
-            ->assertSee('/games/genres/action');
+            ->assertSee('/games/genres/action')
+            ->assertViewHas('logs', function ($logs) {
+                return $logs->count() === 1
+                    && $logs->first()->user_id === null
+                    && $logs->first()->path === '/games/genres/action';
+            });
     });
 
     it('filters by section play', function () {
@@ -196,5 +200,28 @@ describe('Visitor audit filters', function () {
 
         expect(VisitorLog::query()->count())->toBe(3)
             ->and(VisitorLog::query()->where('session_id', 'sess-old')->exists())->toBeFalse();
+    });
+
+    it('builds user highlight widgets and can filter by clicking a user', function () {
+        seedVisitorLogs();
+        $admin = visitorAdmin();
+
+        $component = Livewire::actingAs($admin)
+            ->test(VisitorAudit::class)
+            ->assertSee('Most active')
+            ->assertSee('Recent users')
+            ->assertSee('New users')
+            ->assertViewHas('userHighlights', function (array $highlights) {
+                return $highlights['most_active']->count() >= 1
+                    && $highlights['recent']->count() >= 1
+                    && $highlights['new_users']->count() >= 1
+                    && $highlights['most_active']->contains(fn ($row) => $row->user?->name === 'Player One')
+                    && $highlights['most_active']->doesntContain(fn ($row) => $row->user?->name === 'Site Admin');
+            });
+
+        $component->call('filterBySearch', 'Player One')
+            ->assertSet('search', 'Player One')
+            ->assertSee('Player One')
+            ->assertDontSee('/games/genres/action');
     });
 });

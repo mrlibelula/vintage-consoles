@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\User;
 use App\Models\VisitorLog;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -67,6 +69,12 @@ class VisitorAudit extends Component
         session()->flash('success', "Pruned {$deleted} visit".($deleted === 1 ? '' : 's').' older than 30 days.');
     }
 
+    public function filterBySearch(string $term): void
+    {
+        $this->search = trim($term);
+        $this->resetPage();
+    }
+
     public function render()
     {
         $base = $this->filteredQuery();
@@ -106,7 +114,59 @@ class VisitorAudit extends Component
         return view('livewire.admin.visitor-audit', [
             'logs' => $logs,
             'stats' => $stats,
+            'userHighlights' => $this->buildUserHighlights(),
         ]);
+    }
+
+    /**
+     * @return array{
+     *   most_active: Collection<int, object>,
+     *   recent: Collection<int, object>,
+     *   new_users: Collection<int, User>
+     * }
+     */
+    private function buildUserHighlights(): array
+    {
+        $mostActiveQuery = VisitorLog::query()
+            ->whereNotNull('user_id')
+            ->when($this->hideAdmins, fn (Builder $query) => $query->where('is_admin', false));
+
+        $from = $this->rangeStart();
+        if ($from !== null) {
+            $mostActiveQuery->where('created_at', '>=', $from);
+        }
+
+        $mostActive = $mostActiveQuery
+            ->selectRaw('user_id, COUNT(*) as visits, MAX(created_at) as last_seen_at')
+            ->groupBy('user_id')
+            ->orderByDesc('visits')
+            ->limit(5)
+            ->with('user:id,name,email')
+            ->get();
+
+        $recent = VisitorLog::query()
+            ->whereNotNull('user_id')
+            ->when($this->hideAdmins, fn (Builder $query) => $query->where('is_admin', false))
+            ->selectRaw('user_id, MAX(created_at) as last_seen_at, COUNT(*) as visits')
+            ->groupBy('user_id')
+            ->orderByDesc('last_seen_at')
+            ->limit(5)
+            ->with('user:id,name,email')
+            ->get();
+
+        $newUsersQuery = User::query()->orderByDesc('created_at')->limit(5);
+
+        if ($this->hideAdmins) {
+            $newUsersQuery->whereDoesntHave('roles', function (Builder $query) {
+                $query->where('name', 'admin');
+            });
+        }
+
+        return [
+            'most_active' => $mostActive,
+            'recent' => $recent,
+            'new_users' => $newUsersQuery->get(['id', 'name', 'email', 'created_at']),
+        ];
     }
 
     private function filteredQuery(bool $ignoreRange = false): Builder

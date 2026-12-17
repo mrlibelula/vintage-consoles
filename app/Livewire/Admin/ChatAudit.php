@@ -27,6 +27,9 @@ class ChatAudit extends Component
     #[Url(as: 'room')]
     public ?string $selectedKey = null;
 
+    #[Url]
+    public string $view = 'rooms';
+
     #[Url(as: 'sort')]
     public string $sortBy = 'last_activity';
 
@@ -43,9 +46,40 @@ class ChatAudit extends Component
         $this->selectedKey = null;
     }
 
+    public function setView(string $view): void
+    {
+        if (! in_array($view, ['rooms', 'messages'], true)) {
+            return;
+        }
+
+        if ($this->view === $view) {
+            return;
+        }
+
+        $this->view = $view;
+
+        if ($view === 'messages') {
+            $this->sortBy = 'timestamp';
+            $this->sortDir = 'desc';
+        } else {
+            $this->sortBy = 'last_activity';
+            $this->sortDir = 'desc';
+        }
+    }
+
+    public function filterByUser(string $query): void
+    {
+        $this->search = trim($query);
+        $this->setView('messages');
+    }
+
     public function sortByColumn(string $column): void
     {
-        if (! in_array($column, ['game', 'msgs', 'last_activity', 'latest'], true)) {
+        $allowed = $this->view === 'messages'
+            ? ['game', 'author', 'timestamp']
+            : ['game', 'msgs', 'last_activity', 'latest'];
+
+        if (! in_array($column, $allowed, true)) {
             return;
         }
 
@@ -56,7 +90,7 @@ class ChatAudit extends Component
         }
 
         $this->sortBy = $column;
-        $this->sortDir = $column === 'game' || $column === 'latest' ? 'asc' : 'desc';
+        $this->sortDir = in_array($column, ['game', 'latest', 'author'], true) ? 'asc' : 'desc';
     }
 
     public function refreshActivity(): void
@@ -67,21 +101,33 @@ class ChatAudit extends Component
     public function render()
     {
         $rooms = $this->scanRooms();
-        $filtered = $this->sortRooms($this->filterRooms($rooms));
+        $consoleFiltered = $this->applyConsoleAndEmptyFilters($rooms);
 
-        $stats = $this->buildStats($filtered);
+        $filteredRooms = $this->view === 'rooms'
+            ? $this->sortRooms($this->filterRoomsBySearch($consoleFiltered))
+            : $this->sortRooms($consoleFiltered->when($this->hideEmpty, fn (Collection $c) => $c->where('message_count', '>', 0))->values());
+
+        $flatMessages = $this->view === 'messages'
+            ? $this->sortFlatMessages($this->buildFlatMessages($consoleFiltered))
+            : collect();
+
+        $statsSource = $this->view === 'messages'
+            ? $consoleFiltered->when($this->hideEmpty, fn (Collection $c) => $c->where('message_count', '>', 0))->values()
+            : $filteredRooms;
+
+        $stats = $this->buildStats($statsSource);
 
         $selected = $this->selectedKey
-            ? $filtered->firstWhere('key', $this->selectedKey)
-                ?? $rooms->firstWhere('key', $this->selectedKey)
+            ? $rooms->firstWhere('key', $this->selectedKey)
             : null;
 
         $selectedMessages = $selected
-            ? $this->hydrateMessages($selected['messages'])
+            ? $selected['messages']
             : [];
 
         return view('livewire.admin.chat-audit', [
-            'rooms' => $filtered->values(),
+            'rooms' => $filteredRooms->values(),
+            'flatMessages' => $flatMessages->values(),
             'stats' => $stats,
             'selected' => $selected,
             'selectedMessages' => $selectedMessages,
@@ -90,23 +136,7 @@ class ChatAudit extends Component
     }
 
     /**
-     * @return Collection<int, array{
-     *   key: string,
-     *   path: string,
-     *   console_id: int,
-     *   game_id: int,
-     *   console_short_name: string|null,
-     *   console_long_name: string|null,
-     *   game_title: string|null,
-     *   game_slug: string|null,
-     *   message_count: int,
-     *   last_message_at: string|null,
-     *   last_preview: string|null,
-     *   last_user_id: int|null,
-     *   last_author: string|null,
-     *   messages: array<int, array<string, mixed>>,
-     *   modified_at: int|null
-     * }>
+     * @return Collection<int, array<string, mixed>>
      */
     private function scanRooms(): Collection
     {
@@ -186,26 +216,54 @@ class ChatAudit extends Component
                 'last_user_id' => $lastUserId,
                 'last_username' => isset($last['username']) ? (string) $last['username'] : null,
                 'last_author' => null,
+                'participants' => [],
                 'messages' => $messages,
                 'modified_at' => $modifiedAt,
             ];
         });
 
         $userIds = $rooms
-            ->pluck('last_user_id')
-            ->filter()
+            ->flatMap(fn (array $room) => collect($room['messages'])->pluck('user_id'))
+            ->filter(fn ($id) => $id !== null && $id !== '')
+            ->map(fn ($id) => (int) $id)
             ->unique()
             ->values()
             ->all();
 
         $users = User::query()
             ->whereIn('id', $userIds)
-            ->get(['id', 'name'])
+            ->get(['id', 'name', 'email'])
             ->keyBy('id');
 
         return $rooms->map(function (array $room) use ($users) {
+            $room['messages'] = array_map(function (array $message) use ($users) {
+                $userId = isset($message['user_id']) && $message['user_id'] !== null
+                    ? (int) $message['user_id']
+                    : null;
+                $user = $userId !== null ? $users->get($userId) : null;
+
+                return array_merge($message, [
+                    'user_id' => $userId,
+                    'display_name' => $user?->name
+                        ?? (isset($message['username']) ? (string) $message['username'] : null)
+                        ?? ($userId === null ? 'Guest' : 'User #'.$userId),
+                    'display_email' => $user?->email,
+                ]);
+            }, $room['messages']);
+
+            $participants = collect($room['messages'])
+                ->map(fn (array $message) => (string) ($message['display_name'] ?? 'Guest'))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $room['participants'] = $participants;
+
             if ($room['last_preview'] === null) {
                 $room['last_author'] = null;
+            } elseif (! empty($room['messages'][0]['display_name'])) {
+                $room['last_author'] = (string) $room['messages'][0]['display_name'];
             } elseif ($room['last_user_id'] !== null) {
                 $room['last_author'] = $users->get($room['last_user_id'])?->name
                     ?? ('User #'.$room['last_user_id']);
@@ -223,15 +281,25 @@ class ChatAudit extends Component
      * @param  Collection<int, array<string, mixed>>  $rooms
      * @return Collection<int, array<string, mixed>>
      */
-    private function filterRooms(Collection $rooms): Collection
+    private function applyConsoleAndEmptyFilters(Collection $rooms): Collection
     {
         return $rooms
-            ->when($this->hideEmpty, fn (Collection $collection) => $collection->where('message_count', '>', 0))
             ->when($this->consoleFilter !== 'all', function (Collection $collection) {
                 $consoleId = (int) $this->consoleFilter;
 
                 return $collection->where('console_id', $consoleId);
             })
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $rooms
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function filterRoomsBySearch(Collection $rooms): Collection
+    {
+        return $rooms
+            ->when($this->hideEmpty, fn (Collection $collection) => $collection->where('message_count', '>', 0))
             ->when(trim($this->search) !== '', function (Collection $collection) {
                 $needle = mb_strtolower(trim($this->search));
 
@@ -243,6 +311,7 @@ class ChatAudit extends Component
                         (string) ($room['last_preview'] ?? ''),
                         (string) ($room['last_author'] ?? ''),
                         (string) $room['key'],
+                        implode(' ', $room['participants'] ?? []),
                     ];
 
                     foreach ($haystacks as $haystack) {
@@ -253,9 +322,66 @@ class ChatAudit extends Component
 
                     foreach ($room['messages'] as $message) {
                         $body = (string) ($message['message'] ?? '');
+                        $displayName = (string) ($message['display_name'] ?? '');
+                        $displayEmail = (string) ($message['display_email'] ?? '');
                         $username = (string) ($message['username'] ?? '');
+
                         if (str_contains(mb_strtolower($body), $needle)
+                            || str_contains(mb_strtolower($displayName), $needle)
+                            || str_contains(mb_strtolower($displayEmail), $needle)
                             || str_contains(mb_strtolower($username), $needle)) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                });
+            })
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $rooms
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function buildFlatMessages(Collection $rooms): Collection
+    {
+        $needle = mb_strtolower(trim($this->search));
+
+        return $rooms
+            ->when($this->hideEmpty, fn (Collection $collection) => $collection->where('message_count', '>', 0))
+            ->flatMap(function (array $room) {
+                return collect($room['messages'])->map(function (array $message, int $index) use ($room) {
+                    return [
+                        'id' => ($message['id'] ?? $index).'-'.$room['key'],
+                        'room_key' => $room['key'],
+                        'console_id' => $room['console_id'],
+                        'game_id' => $room['game_id'],
+                        'console_short_name' => $room['console_short_name'],
+                        'game_title' => $room['game_title'],
+                        'game_slug' => $room['game_slug'],
+                        'user_id' => $message['user_id'] ?? null,
+                        'display_name' => (string) ($message['display_name'] ?? 'Guest'),
+                        'display_email' => $message['display_email'] ?? null,
+                        'message' => (string) ($message['message'] ?? ''),
+                        'timestamp' => isset($message['timestamp']) ? (string) $message['timestamp'] : null,
+                    ];
+                });
+            })
+            ->when($needle !== '', function (Collection $collection) use ($needle) {
+                return $collection->filter(function (array $row) use ($needle) {
+                    $haystacks = [
+                        (string) ($row['game_title'] ?? ''),
+                        (string) ($row['game_slug'] ?? ''),
+                        (string) ($row['console_short_name'] ?? ''),
+                        (string) ($row['display_name'] ?? ''),
+                        (string) ($row['display_email'] ?? ''),
+                        (string) ($row['message'] ?? ''),
+                        (string) ($row['room_key'] ?? ''),
+                    ];
+
+                    foreach ($haystacks as $haystack) {
+                        if (str_contains(mb_strtolower($haystack), $needle)) {
                             return true;
                         }
                     }
@@ -295,6 +421,29 @@ class ChatAudit extends Component
     }
 
     /**
+     * @param  Collection<int, array<string, mixed>>  $messages
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function sortFlatMessages(Collection $messages): Collection
+    {
+        $ascending = $this->sortDir === 'asc';
+
+        $sorted = match ($this->sortBy) {
+            'game' => $messages->sortBy(
+                fn (array $row) => mb_strtolower((string) ($row['game_title'] ?? ('game #'.$row['game_id']))),
+                SORT_NATURAL
+            ),
+            'author' => $messages->sortBy(
+                fn (array $row) => mb_strtolower((string) ($row['display_name'] ?? '')),
+                SORT_NATURAL
+            ),
+            default => $messages->sortBy(fn (array $row) => (string) ($row['timestamp'] ?? '')),
+        };
+
+        return ($ascending ? $sorted : $sorted->reverse())->values();
+    }
+
+    /**
      * @param  Collection<int, array<string, mixed>>  $rooms
      * @return array{
      *   rooms_with_messages: int,
@@ -324,40 +473,5 @@ class ChatAudit extends Component
             'messages_today' => $messagesToday,
             'top_room' => $topRoom,
         ];
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $messages
-     * @return array<int, array<string, mixed>>
-     */
-    private function hydrateMessages(array $messages): array
-    {
-        $userIds = collect($messages)
-            ->pluck('user_id')
-            ->filter(fn ($id) => $id !== null && $id !== '')
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        $users = User::query()
-            ->whereIn('id', $userIds)
-            ->get(['id', 'name', 'email'])
-            ->keyBy('id');
-
-        return array_map(function (array $message) use ($users) {
-            $userId = isset($message['user_id']) && $message['user_id'] !== null
-                ? (int) $message['user_id']
-                : null;
-            $user = $userId !== null ? $users->get($userId) : null;
-
-            return array_merge($message, [
-                'user_id' => $userId,
-                'display_name' => $user?->name
-                    ?? (isset($message['username']) ? (string) $message['username'] : null)
-                    ?? ($userId === null ? 'Guest' : 'User #'.$userId),
-                'display_email' => $user?->email,
-            ]);
-        }, $messages);
     }
 }
