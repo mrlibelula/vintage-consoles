@@ -10,7 +10,8 @@ return new class extends Migration
     {
         Schema::create('visitor_logs', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+            // Soft reference only — some hosts reject FK formation against users (errno 150).
+            $table->unsignedBigInteger('user_id')->nullable()->index();
             $table->boolean('is_admin')->default(false)->index();
             $table->string('session_id', 100)->nullable()->index();
             $table->string('ip_address', 45)->nullable()->index();

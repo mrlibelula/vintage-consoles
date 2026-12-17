@@ -120,8 +120,54 @@ it('ignores Livewire update requests', function () {
 });
 
 it('ignores ROM serve routes', function () {
-    $this->withHeaders(humanUa())
+    $route = \Illuminate\Support\Facades\Route::getRoutes()->getByName('game.serve');
+
+    expect($route->excludedMiddleware())->toContain('web');
+
+    $response = $this->withHeaders(humanUa())
         ->get(route('game.serve', ['console' => 'nes', 'filename' => 'missing.nes']))
+        ->assertNotFound();
+
+    expect($response->headers->getCookies())->toBeEmpty()
+        ->and(VisitorLog::query()->count())->toBe(0);
+});
+
+it('resolves /dashboard to the dashboard route instead of home with console dashboard', function () {
+    Console::factory()->create(['id' => 1, 'short_name' => 'nes', 'long_name' => 'NES']);
+
+    $this->withHeaders(humanUa())
+        ->get('/dashboard')
+        ->assertOk();
+
+    $log = VisitorLog::query()->first();
+
+    expect($log)->not->toBeNull()
+        ->and($log->route_name)->toBe('dashboard')
+        ->and($log->console_short_name)->toBeNull();
+});
+
+it('accepts valid console short names case-insensitively on home and dashboard routes', function () {
+    Console::factory()->create(['id' => 1, 'short_name' => 'nes', 'long_name' => 'NES']);
+    Console::factory()->create(['id' => 2, 'short_name' => 'snes', 'long_name' => 'SNES']);
+
+    $this->withHeaders(humanUa())->get('/')->assertOk();
+    $this->withHeaders(humanUa())->get('/NES')->assertOk();
+    $this->withHeaders(humanUa())->get('/dashboard/snes')->assertOk();
+
+    $logs = VisitorLog::query()->orderBy('id')->get();
+
+    expect($logs)->toHaveCount(3)
+        ->and($logs[0]->route_name)->toBe('home')
+        ->and($logs[0]->console_short_name)->toBeNull()
+        ->and($logs[1]->route_name)->toBe('home')
+        ->and($logs[1]->console_short_name)->toBe('NES')
+        ->and($logs[2]->route_name)->toBe('dashboard')
+        ->and($logs[2]->console_short_name)->toBe('snes');
+});
+
+it('returns 404 and skips logging for unknown single-segment paths', function () {
+    $this->withHeaders(humanUa())
+        ->get('/wp-login.php')
         ->assertNotFound();
 
     expect(VisitorLog::query()->count())->toBe(0);

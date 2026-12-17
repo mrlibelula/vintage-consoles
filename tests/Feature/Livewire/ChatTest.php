@@ -588,7 +588,8 @@ describe('View Rendering', function () {
             'game' => getMockGameData(),
         ])
             ->assertSee('Live chat')
-            ->assertSeeHtml('aria-label="Online now"');
+            ->assertSeeHtml('aria-label="Online now"')
+            ->assertSeeHtml('wire:poll.visible.5s="loadMessages"');
     });
 });
 

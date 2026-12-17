@@ -13,7 +13,7 @@
 
     {{-- Body: messages + presence --}}
     <div class="flex min-h-0 flex-1">
-        <div wire:poll="loadMessages" class="flex min-h-0 min-w-0 flex-1 flex-col-reverse overflow-x-hidden overflow-y-auto px-2 py-1.5">
+        <div wire:poll.visible.5s="loadMessages" class="flex min-h-0 min-w-0 flex-1 flex-col-reverse overflow-x-hidden overflow-y-auto px-2 py-1.5">
             @foreach ($messages as $message)
             <x-chat-message :message="$message" />
             @endforeach
