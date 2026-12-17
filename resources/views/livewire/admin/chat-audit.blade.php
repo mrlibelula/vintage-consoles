@@ -1,0 +1,216 @@
+<div wire:poll.visible.5s="refreshActivity">
+    <x-container class="mt-6 sm:mt-10">
+        <div class="max-w-7xl mx-auto">
+            <div class="mb-8">
+                <div class="flex items-center gap-x-3">
+                    <x-pixelarticon
+                        name="message"
+                        :size="32"
+                        class="text-cod-gray-900 dark:text-cod-gray-100"
+                    />
+                    <h1 class="text-3xl text-cod-gray-900 dark:text-cod-gray-100">Chat Activity</h1>
+                </div>
+                <p class="mt-2 text-xl text-cod-gray-600 dark:text-cod-gray-400">
+                    Live view of per-game chat files in storage. Updates every 5 seconds while this tab is visible.
+                </p>
+            </div>
+
+            {{-- Summary --}}
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+                <div class="rounded-lg bg-cod-gray-50 dark:bg-cod-gray-800 shadow px-4 py-3">
+                    <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">Active rooms</div>
+                    <div class="text-2xl text-cod-gray-900 dark:text-cod-gray-100 tabular-nums">{{ $stats['rooms_with_messages'] }}</div>
+                </div>
+                <div class="rounded-lg bg-cod-gray-50 dark:bg-cod-gray-800 shadow px-4 py-3">
+                    <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">Total messages</div>
+                    <div class="text-2xl text-cod-gray-900 dark:text-cod-gray-100 tabular-nums">{{ $stats['total_messages'] }}</div>
+                </div>
+                <div class="rounded-lg bg-cod-gray-50 dark:bg-cod-gray-800 shadow px-4 py-3">
+                    <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">Messages today</div>
+                    <div class="text-2xl text-cod-gray-900 dark:text-cod-gray-100 tabular-nums">{{ $stats['messages_today'] }}</div>
+                </div>
+                <div class="rounded-lg bg-cod-gray-50 dark:bg-cod-gray-800 shadow px-4 py-3">
+                    <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">Most active</div>
+                    <div class="text-xl text-cod-gray-900 dark:text-cod-gray-100 truncate" title="{{ $stats['top_room']['game_title'] ?? '' }}">
+                        @if ($stats['top_room'])
+                            {{ $stats['top_room']['game_title'] ?? ('Game #'.$stats['top_room']['game_id']) }}
+                            <span class="text-base text-cod-gray-500 dark:text-cod-gray-400">
+                                ({{ strtoupper($stats['top_room']['console_short_name'] ?? '') }} · {{ $stats['top_room']['message_count'] }})
+                            </span>
+                        @else
+                            —
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            {{-- Filters --}}
+            <div class="bg-cod-gray-50 dark:bg-cod-gray-800 shadow rounded-lg p-4 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                    <div class="xl:col-span-2">
+                        <label for="chat-search" class="block text-base text-cod-gray-600 dark:text-cod-gray-400 mb-1">Search</label>
+                        <input
+                            id="chat-search"
+                            type="search"
+                            wire:model.live.debounce.400ms="search"
+                            placeholder="Game, slug, message text…"
+                            class="form-field w-full px-3 py-2 text-xl"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="chat-console" class="block text-base text-cod-gray-600 dark:text-cod-gray-400 mb-1">Console</label>
+                        <select id="chat-console" wire:model.live="consoleFilter" class="form-field w-full px-3 py-2 text-xl">
+                            <option value="all">All</option>
+                            @foreach ($consoles as $console)
+                                <option value="{{ $console->id }}">{{ strtoupper($console->short_name) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="flex items-end">
+                        <label class="inline-flex items-center gap-x-2 cursor-pointer pb-2">
+                            <input
+                                type="checkbox"
+                                wire:model.live="hideEmpty"
+                                class="h-4 w-4 rounded border-cod-gray-300 dark:border-cod-gray-600 text-rose-600 focus:ring-rose-500"
+                            >
+                            <span class="text-xl text-cod-gray-800 dark:text-cod-gray-200">Hide empty rooms</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 {{ $selected ? 'xl:grid-cols-5' : '' }} gap-6">
+                {{-- Rooms table --}}
+                <div class="{{ $selected ? 'xl:col-span-3' : '' }} bg-cod-gray-50 dark:bg-cod-gray-800 shadow rounded-lg overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-left">
+                            <thead class="border-b border-cod-gray-200 dark:border-cod-gray-700 text-base text-cod-gray-500 dark:text-cod-gray-400">
+                                <tr>
+                                    <th class="px-4 py-3 font-medium">Game</th>
+                                    <th class="px-4 py-3 font-medium">Msgs</th>
+                                    <th class="px-4 py-3 font-medium">Last activity</th>
+                                    <th class="px-4 py-3 font-medium">Latest</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-cod-gray-200 dark:divide-cod-gray-700">
+                                @forelse ($rooms as $room)
+                                    <tr
+                                        wire:key="chat-room-{{ $room['key'] }}"
+                                        wire:click="selectRoom('{{ $room['key'] }}')"
+                                        class="text-xl text-cod-gray-800 dark:text-cod-gray-200 cursor-pointer transition {{ $selected && $selected['key'] === $room['key'] ? 'bg-rose-50 dark:bg-rose-950/40' : 'hover:bg-cod-gray-100 dark:hover:bg-cod-gray-700/60' }}"
+                                    >
+                                        <td class="px-4 py-3 align-top">
+                                            @if ($room['console_short_name'] && $room['game_slug'])
+                                                <a
+                                                    href="{{ route('play', ['console_short_name' => $room['console_short_name'], 'game_title_slug' => $room['game_slug']]) }}"
+                                                    class="text-rose-700 dark:text-rose-300 hover:underline"
+                                                    target="_blank"
+                                                    rel="noopener"
+                                                    wire:click.stop
+                                                >
+                                                    {{ $room['game_title'] ?? $room['game_slug'] }}
+                                                </a>
+                                            @else
+                                                <div class="font-medium">{{ $room['game_title'] ?? ('Game #'.$room['game_id']) }}</div>
+                                            @endif
+                                            <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 uppercase">
+                                                {{ $room['console_short_name'] ?? ('console '.$room['console_id']) }}
+                                                <span class="normal-case text-cod-gray-400 dark:text-cod-gray-500">· {{ $room['key'] }}.json</span>
+                                            </div>
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap align-top tabular-nums">
+                                            {{ $room['message_count'] }}
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap align-top">
+                                            @if ($room['last_message_at'])
+                                                @php
+                                                    try {
+                                                        $lastAt = \Illuminate\Support\Carbon::parse($room['last_message_at'])->timezone(config('app.timezone'));
+                                                    } catch (\Throwable) {
+                                                        $lastAt = null;
+                                                    }
+                                                @endphp
+                                                @if ($lastAt)
+                                                    <div>{{ $lastAt->format('M j, Y') }}</div>
+                                                    <div class="text-base text-cod-gray-500 dark:text-cod-gray-400">{{ $lastAt->format('H:i:s') }}</div>
+                                                @else
+                                                    <span class="text-cod-gray-400 dark:text-cod-gray-600">{{ $room['last_message_at'] }}</span>
+                                                @endif
+                                            @else
+                                                <span class="text-cod-gray-400 dark:text-cod-gray-600">—</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3 align-top max-w-[16rem]">
+                                            @if ($room['last_preview'])
+                                                <span class="block truncate" title="{{ $room['last_preview'] }}">{{ $room['last_preview'] }}</span>
+                                            @else
+                                                <span class="text-cod-gray-400 dark:text-cod-gray-600">Empty</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4" class="px-4 py-10 text-center text-xl text-cod-gray-500 dark:text-cod-gray-400">
+                                            No chat rooms match these filters.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {{-- Message detail --}}
+                @if ($selected)
+                    <div class="xl:col-span-2 bg-cod-gray-50 dark:bg-cod-gray-800 shadow rounded-lg overflow-hidden flex flex-col min-h-[24rem] max-h-[40rem]">
+                        <div class="px-4 py-3 border-b border-cod-gray-200 dark:border-cod-gray-700 flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-xl text-cod-gray-900 dark:text-cod-gray-100 truncate">
+                                    {{ $selected['game_title'] ?? ('Game #'.$selected['game_id']) }}
+                                </div>
+                                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 uppercase">
+                                    {{ $selected['console_short_name'] ?? ('console '.$selected['console_id']) }}
+                                    · {{ $selected['message_count'] }} message{{ $selected['message_count'] === 1 ? '' : 's' }}
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                wire:click="clearSelection"
+                                class="shrink-0 text-base text-cod-gray-500 hover:text-cod-gray-800 dark:hover:text-cod-gray-200"
+                            >
+                                Close
+                            </button>
+                        </div>
+
+                        <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+                            @forelse ($selectedMessages as $message)
+                                <div wire:key="chat-msg-{{ $selected['key'] }}-{{ $message['id'] ?? $loop->index }}" class="text-xl">
+                                    <div class="flex items-baseline justify-between gap-2">
+                                        <div class="font-medium text-cod-gray-900 dark:text-cod-gray-100 truncate">
+                                            {{ $message['display_name'] }}
+                                            @if (! empty($message['display_email']))
+                                                <span class="text-base font-normal text-cod-gray-500 dark:text-cod-gray-400">{{ $message['display_email'] }}</span>
+                                            @endif
+                                        </div>
+                                        <div class="shrink-0 text-base text-cod-gray-500 dark:text-cod-gray-400 tabular-nums">
+                                            {{ $message['timestamp'] ?? '—' }}
+                                        </div>
+                                    </div>
+                                    <div class="mt-0.5 text-cod-gray-800 dark:text-cod-gray-200 whitespace-pre-wrap break-words">
+                                        {{ $message['message'] ?? '' }}
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="py-10 text-center text-xl text-cod-gray-500 dark:text-cod-gray-400">
+                                    No messages in this room.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+                @endif
+            </div>
+        </div>
+    </x-container>
+</div>

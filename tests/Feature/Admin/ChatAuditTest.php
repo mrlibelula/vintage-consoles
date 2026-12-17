@@ -1,0 +1,212 @@
+<?php
+
+use App\Livewire\Admin\ChatAudit;
+use App\Models\Console;
+use App\Models\Game;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
+    Storage::fake('data');
+});
+
+function chatAdmin(): User
+{
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    return $admin;
+}
+
+function seedChatRooms(): array
+{
+    $nes = Console::factory()->nes()->create();
+    $snes = Console::factory()->create([
+        'id' => 2,
+        'short_name' => 'snes',
+        'long_name' => 'Super Nintendo',
+    ]);
+
+    $contra = Game::factory()->create([
+        'id' => 10,
+        'console_id' => $nes->id,
+        'title' => 'Contra',
+        'slug' => 'contra',
+    ]);
+
+    $mario = Game::factory()->create([
+        'id' => 20,
+        'console_id' => $snes->id,
+        'title' => 'Super Mario World',
+        'slug' => 'super-mario-world',
+    ]);
+
+    $player = User::factory()->create([
+        'id' => 50,
+        'name' => 'Chat Player',
+        'email' => 'chatplayer@example.com',
+    ]);
+
+    $today = now()->format('Y-m-d H:i:s');
+    $yesterday = now()->subDay()->format('Y-m-d H:i:s');
+
+    Storage::disk('data')->put('chat/1.10.json', json_encode([
+        [
+            'id' => 1,
+            'user_id' => $player->id,
+            'message' => 'Ready for stage 3?',
+            'timestamp' => $yesterday,
+        ],
+        [
+            'id' => 2,
+            'user_id' => $player->id,
+            'message' => 'Boss fight time',
+            'timestamp' => $today,
+        ],
+    ]));
+
+    Storage::disk('data')->put('chat/2.20.json', json_encode([
+        [
+            'id' => 1,
+            'user_id' => null,
+            'username' => 'Guest',
+            'message' => 'Yoshi is the best',
+            'timestamp' => $yesterday,
+        ],
+    ]));
+
+    Storage::disk('data')->put('chat/1.999.json', '[]');
+
+    return compact('nes', 'snes', 'contra', 'mario', 'player');
+}
+
+describe('Access control', function () {
+    it('redirects guests to login', function () {
+        $this->get('/admin/chats')->assertRedirect('/login');
+    });
+
+    it('forbids non-admin users', function () {
+        $user = User::factory()->create();
+        $user->assignRole('user');
+
+        $this->actingAs($user)->get('/admin/chats')->assertStatus(403);
+    });
+
+    it('allows admin users', function () {
+        $admin = chatAdmin();
+
+        $this->actingAs($admin)->get('/admin/chats')
+            ->assertOk()
+            ->assertSeeLivewire('admin.chat-audit');
+    });
+});
+
+describe('Chat activity listing', function () {
+    it('lists rooms with messages and hides empty rooms by default', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->assertSet('hideEmpty', true)
+            ->assertSee('Contra')
+            ->assertSee('Super Mario World')
+            ->assertSee('Boss fight time')
+            ->assertDontSee('1.999.json')
+            ->assertViewHas('stats', function (array $stats) {
+                return $stats['rooms_with_messages'] === 2
+                    && $stats['total_messages'] === 3
+                    && $stats['messages_today'] === 1
+                    && ($stats['top_room']['game_slug'] ?? null) === 'contra';
+            });
+    });
+
+    it('can show empty rooms when toggle is off', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->set('hideEmpty', false)
+            ->assertSee('1.999.json');
+    });
+
+    it('filters by console', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->set('consoleFilter', '1')
+            ->assertSee('Contra')
+            ->assertDontSee('Super Mario World');
+    });
+
+    it('filters by search term across game and message text', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->set('search', 'Yoshi')
+            ->assertSee('Super Mario World')
+            ->assertDontSee('Contra');
+    });
+
+    it('opens a room and shows hydrated user messages', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->call('selectRoom', '1.10')
+            ->assertSet('selectedKey', '1.10')
+            ->assertSee('Chat Player')
+            ->assertSee('chatplayer@example.com')
+            ->assertSee('Ready for stage 3?')
+            ->assertSee('Boss fight time')
+            ->assertSeeHtml('wire:poll.visible.5s="refreshActivity"');
+    });
+
+    it('refreshes room data when a new message lands on disk', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        $component = Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->assertSee('Boss fight time')
+            ->assertDontSee('New drop-in message');
+
+        Storage::disk('data')->put('chat/1.10.json', json_encode([
+            [
+                'id' => 1,
+                'user_id' => 50,
+                'message' => 'Ready for stage 3?',
+                'timestamp' => now()->subDay()->format('Y-m-d H:i:s'),
+            ],
+            [
+                'id' => 2,
+                'user_id' => 50,
+                'message' => 'Boss fight time',
+                'timestamp' => now()->subHour()->format('Y-m-d H:i:s'),
+            ],
+            [
+                'id' => 3,
+                'user_id' => 50,
+                'message' => 'New drop-in message',
+                'timestamp' => now()->format('Y-m-d H:i:s'),
+            ],
+        ]));
+
+        $component->call('refreshActivity')
+            ->assertSee('New drop-in message')
+            ->assertViewHas('stats', fn (array $stats) => $stats['total_messages'] === 4);
+    });
+});

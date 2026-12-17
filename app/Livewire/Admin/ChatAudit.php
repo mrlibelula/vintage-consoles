@@ -1,0 +1,284 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use App\Models\Console;
+use App\Models\Game;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+
+#[Layout('layouts.app')]
+class ChatAudit extends Component
+{
+    #[Url(as: 'q')]
+    public string $search = '';
+
+    #[Url(as: 'console')]
+    public string $consoleFilter = 'all';
+
+    #[Url]
+    public bool $hideEmpty = true;
+
+    #[Url(as: 'room')]
+    public ?string $selectedKey = null;
+
+    public function selectRoom(string $key): void
+    {
+        $this->selectedKey = $key;
+    }
+
+    public function clearSelection(): void
+    {
+        $this->selectedKey = null;
+    }
+
+    public function refreshActivity(): void
+    {
+        // Re-render pulls fresh file data; selected room stays put.
+    }
+
+    public function render()
+    {
+        $rooms = $this->scanRooms();
+        $filtered = $this->filterRooms($rooms);
+
+        $stats = $this->buildStats($filtered);
+
+        $selected = $this->selectedKey
+            ? $filtered->firstWhere('key', $this->selectedKey)
+                ?? $rooms->firstWhere('key', $this->selectedKey)
+            : null;
+
+        $selectedMessages = $selected
+            ? $this->hydrateMessages($selected['messages'])
+            : [];
+
+        return view('livewire.admin.chat-audit', [
+            'rooms' => $filtered->values(),
+            'stats' => $stats,
+            'selected' => $selected,
+            'selectedMessages' => $selectedMessages,
+            'consoles' => Console::query()->orderBy('id')->get(['id', 'short_name', 'long_name']),
+        ]);
+    }
+
+    /**
+     * @return Collection<int, array{
+     *   key: string,
+     *   path: string,
+     *   console_id: int,
+     *   game_id: int,
+     *   console_short_name: string|null,
+     *   console_long_name: string|null,
+     *   game_title: string|null,
+     *   game_slug: string|null,
+     *   message_count: int,
+     *   last_message_at: string|null,
+     *   last_preview: string|null,
+     *   last_user_id: int|null,
+     *   messages: array<int, array<string, mixed>>,
+     *   modified_at: int|null
+     * }>
+     */
+    private function scanRooms(): Collection
+    {
+        $disk = Storage::disk('data');
+        $files = collect($disk->files('chat'))
+            ->filter(fn (string $path) => str_ends_with(strtolower($path), '.json'))
+            ->values();
+
+        $parsedKeys = $files->map(function (string $path) {
+            $base = pathinfo($path, PATHINFO_FILENAME);
+            if (! preg_match('/^(\d+)\.(\d+)$/', $base, $matches)) {
+                return null;
+            }
+
+            return [
+                'path' => $path,
+                'key' => $base,
+                'console_id' => (int) $matches[1],
+                'game_id' => (int) $matches[2],
+            ];
+        })->filter()->values();
+
+        $consoleIds = $parsedKeys->pluck('console_id')->unique()->all();
+        $gameIds = $parsedKeys->pluck('game_id')->unique()->all();
+
+        $consoles = Console::query()
+            ->whereIn('id', $consoleIds)
+            ->get(['id', 'short_name', 'long_name'])
+            ->keyBy('id');
+
+        $games = Game::query()
+            ->whereIn('id', $gameIds)
+            ->get(['id', 'console_id', 'title', 'slug'])
+            ->keyBy(fn (Game $game) => $game->console_id.'.'.$game->id);
+
+        return $parsedKeys->map(function (array $meta) use ($disk, $consoles, $games) {
+            $raw = $disk->get($meta['path']);
+            $decoded = json_decode($raw ?: '[]', true);
+            $messages = is_array($decoded) ? array_values($decoded) : [];
+
+            $messages = array_values(array_filter(
+                $messages,
+                fn ($message) => is_array($message) && trim((string) ($message['message'] ?? '')) !== ''
+            ));
+
+            usort($messages, function (array $a, array $b) {
+                return strcmp((string) ($b['timestamp'] ?? ''), (string) ($a['timestamp'] ?? ''));
+            });
+
+            $last = $messages[0] ?? null;
+            $game = $games->get($meta['key']);
+            $console = $consoles->get($meta['console_id']);
+
+            $modifiedAt = null;
+            try {
+                $modifiedAt = $disk->lastModified($meta['path']);
+            } catch (\Throwable) {
+                $modifiedAt = null;
+            }
+
+            return [
+                'key' => $meta['key'],
+                'path' => $meta['path'],
+                'console_id' => $meta['console_id'],
+                'game_id' => $meta['game_id'],
+                'console_short_name' => $console?->short_name,
+                'console_long_name' => $console?->long_name,
+                'game_title' => $game?->title,
+                'game_slug' => $game?->slug,
+                'message_count' => count($messages),
+                'last_message_at' => isset($last['timestamp']) ? (string) $last['timestamp'] : null,
+                'last_preview' => isset($last['message']) ? (string) $last['message'] : null,
+                'last_user_id' => isset($last['user_id']) && $last['user_id'] !== null
+                    ? (int) $last['user_id']
+                    : null,
+                'messages' => $messages,
+                'modified_at' => $modifiedAt,
+            ];
+        })->sortByDesc(function (array $room) {
+            return $room['last_message_at']
+                ?? ($room['modified_at'] ? Carbon::createFromTimestamp($room['modified_at'])->toDateTimeString() : '')
+                ?? '';
+        })->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $rooms
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function filterRooms(Collection $rooms): Collection
+    {
+        return $rooms
+            ->when($this->hideEmpty, fn (Collection $collection) => $collection->where('message_count', '>', 0))
+            ->when($this->consoleFilter !== 'all', function (Collection $collection) {
+                $consoleId = (int) $this->consoleFilter;
+
+                return $collection->where('console_id', $consoleId);
+            })
+            ->when(trim($this->search) !== '', function (Collection $collection) {
+                $needle = mb_strtolower(trim($this->search));
+
+                return $collection->filter(function (array $room) use ($needle) {
+                    $haystacks = [
+                        (string) ($room['game_title'] ?? ''),
+                        (string) ($room['game_slug'] ?? ''),
+                        (string) ($room['console_short_name'] ?? ''),
+                        (string) ($room['last_preview'] ?? ''),
+                        (string) $room['key'],
+                    ];
+
+                    foreach ($haystacks as $haystack) {
+                        if (str_contains(mb_strtolower($haystack), $needle)) {
+                            return true;
+                        }
+                    }
+
+                    foreach ($room['messages'] as $message) {
+                        $body = (string) ($message['message'] ?? '');
+                        $username = (string) ($message['username'] ?? '');
+                        if (str_contains(mb_strtolower($body), $needle)
+                            || str_contains(mb_strtolower($username), $needle)) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                });
+            })
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $rooms
+     * @return array{
+     *   rooms_with_messages: int,
+     *   total_messages: int,
+     *   messages_today: int,
+     *   top_room: array<string, mixed>|null
+     * }
+     */
+    private function buildStats(Collection $rooms): array
+    {
+        $withMessages = $rooms->where('message_count', '>', 0);
+        $today = now()->toDateString();
+
+        $messagesToday = $withMessages->sum(function (array $room) use ($today) {
+            return collect($room['messages'])->filter(function (array $message) use ($today) {
+                $timestamp = (string) ($message['timestamp'] ?? '');
+
+                return str_starts_with($timestamp, $today);
+            })->count();
+        });
+
+        $topRoom = $withMessages->sortByDesc('message_count')->first();
+
+        return [
+            'rooms_with_messages' => $withMessages->count(),
+            'total_messages' => $withMessages->sum('message_count'),
+            'messages_today' => $messagesToday,
+            'top_room' => $topRoom,
+        ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $messages
+     * @return array<int, array<string, mixed>>
+     */
+    private function hydrateMessages(array $messages): array
+    {
+        $userIds = collect($messages)
+            ->pluck('user_id')
+            ->filter(fn ($id) => $id !== null && $id !== '')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $users = User::query()
+            ->whereIn('id', $userIds)
+            ->get(['id', 'name', 'email'])
+            ->keyBy('id');
+
+        return array_map(function (array $message) use ($users) {
+            $userId = isset($message['user_id']) && $message['user_id'] !== null
+                ? (int) $message['user_id']
+                : null;
+            $user = $userId !== null ? $users->get($userId) : null;
+
+            return array_merge($message, [
+                'user_id' => $userId,
+                'display_name' => $user?->name
+                    ?? (isset($message['username']) ? (string) $message['username'] : null)
+                    ?? ($userId === null ? 'Guest' : 'User #'.$userId),
+                'display_email' => $user?->email,
+            ]);
+        }, $messages);
+    }
+}

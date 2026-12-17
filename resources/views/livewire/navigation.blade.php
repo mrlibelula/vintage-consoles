@@ -213,6 +213,12 @@
                                     {{ __('Visitor Audit') }}
                                 </span>
                             </x-dropdown-link>
+                            <x-dropdown-link href="{{ route('admin.chats') }}">
+                                <span class="inline-flex items-center gap-x-2">
+                                    <x-pixelarticon name="message" :size="20" />
+                                    {{ __('Chat Activity') }}
+                                </span>
+                            </x-dropdown-link>
                         @endif
 
                         <x-dropdown-link href="{{ route('about') }}">
@@ -464,6 +470,12 @@
                         <span class="inline-flex items-center gap-x-2">
                             <x-pixelarticon name="user" :size="20" />
                             {{ __('Visitor Audit') }}
+                        </span>
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link href="{{ route('admin.chats') }}" :active="request()->routeIs('admin.chats')">
+                        <span class="inline-flex items-center gap-x-2">
+                            <x-pixelarticon name="message" :size="20" />
+                            {{ __('Chat Activity') }}
                         </span>
                     </x-responsive-nav-link>
                 @endif
