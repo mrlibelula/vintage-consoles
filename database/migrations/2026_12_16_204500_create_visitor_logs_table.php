@@ -8,6 +8,12 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Idempotent: production may already have the table from a prior failed migrate
+        // that created the schema but never recorded the migration batch.
+        if (Schema::hasTable('visitor_logs')) {
+            return;
+        }
+
         Schema::create('visitor_logs', function (Blueprint $table) {
             $table->id();
             // Soft reference only — some hosts reject FK formation against users (errno 150).
