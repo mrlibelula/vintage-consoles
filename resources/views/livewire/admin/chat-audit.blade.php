@@ -88,10 +88,26 @@
                         <table class="min-w-full text-left">
                             <thead class="border-b border-cod-gray-200 dark:border-cod-gray-700 text-base text-cod-gray-500 dark:text-cod-gray-400">
                                 <tr>
-                                    <th class="px-4 py-3 font-medium">Game</th>
-                                    <th class="px-4 py-3 font-medium">Msgs</th>
-                                    <th class="px-4 py-3 font-medium">Last activity</th>
-                                    <th class="px-4 py-3 font-medium">Latest</th>
+                                    @foreach ([
+                                        'game' => 'Game',
+                                        'msgs' => 'Msgs',
+                                        'last_activity' => 'Last activity',
+                                        'latest' => 'Latest',
+                                    ] as $column => $label)
+                                        <th class="px-4 py-3 font-medium">
+                                            <button
+                                                type="button"
+                                                wire:click="sortByColumn('{{ $column }}')"
+                                                class="inline-flex items-center gap-x-1 hover:text-cod-gray-800 dark:hover:text-cod-gray-200 {{ $sortBy === $column ? 'text-cod-gray-800 dark:text-cod-gray-100' : '' }}"
+                                            >
+                                                <span>{{ $label }}</span>
+                                                @if ($sortBy === $column)
+                                                    <span class="tabular-nums" aria-hidden="true">{{ $sortDir === 'asc' ? '↑' : '↓' }}</span>
+                                                    <span class="sr-only">{{ $sortDir === 'asc' ? 'ascending' : 'descending' }}</span>
+                                                @endif
+                                            </button>
+                                        </th>
+                                    @endforeach
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-cod-gray-200 dark:divide-cod-gray-700">
@@ -117,7 +133,6 @@
                                             @endif
                                             <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 uppercase">
                                                 {{ $room['console_short_name'] ?? ('console '.$room['console_id']) }}
-                                                <span class="normal-case text-cod-gray-400 dark:text-cod-gray-500">· {{ $room['key'] }}.json</span>
                                             </div>
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap align-top tabular-nums">
@@ -144,7 +159,12 @@
                                         </td>
                                         <td class="px-4 py-3 align-top max-w-[16rem]">
                                             @if ($room['last_preview'])
-                                                <span class="block truncate" title="{{ $room['last_preview'] }}">{{ $room['last_preview'] }}</span>
+                                                <div class="font-medium text-cod-gray-900 dark:text-cod-gray-100 truncate" title="{{ $room['last_author'] }}">
+                                                    {{ $room['last_author'] ?? '—' }}
+                                                </div>
+                                                <span class="block truncate text-base text-cod-gray-500 dark:text-cod-gray-400" title="{{ $room['last_preview'] }}">
+                                                    {{ $room['last_preview'] }}
+                                                </span>
                                             @else
                                                 <span class="text-cod-gray-400 dark:text-cod-gray-600">Empty</span>
                                             @endif
@@ -167,43 +187,41 @@
                     <div class="xl:col-span-2 bg-cod-gray-50 dark:bg-cod-gray-800 shadow rounded-lg overflow-hidden flex flex-col min-h-[24rem] max-h-[40rem]">
                         <div class="px-4 py-3 border-b border-cod-gray-200 dark:border-cod-gray-700 flex items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <div class="text-xl text-cod-gray-900 dark:text-cod-gray-100 truncate">
+                                <div class="text-xl leading-tight text-cod-gray-900 dark:text-cod-gray-100 truncate">
                                     {{ $selected['game_title'] ?? ('Game #'.$selected['game_id']) }}
                                 </div>
-                                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 uppercase">
+                                <div class="text-base leading-tight text-cod-gray-500 dark:text-cod-gray-400 uppercase">
                                     {{ $selected['console_short_name'] ?? ('console '.$selected['console_id']) }}
                                     · {{ $selected['message_count'] }} message{{ $selected['message_count'] === 1 ? '' : 's' }}
                                 </div>
+                                <div class="mt-1 text-sm leading-none normal-case text-cod-gray-400 dark:text-cod-gray-500">{{ $selected['key'] }}.json</div>
                             </div>
                             <button
                                 type="button"
                                 wire:click="clearSelection"
-                                class="shrink-0 text-base text-cod-gray-500 hover:text-cod-gray-800 dark:hover:text-cod-gray-200"
+                                class="shrink-0 text-base leading-none text-cod-gray-500 hover:text-cod-gray-800 dark:hover:text-cod-gray-200"
                             >
                                 Close
                             </button>
                         </div>
 
-                        <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+                        <div class="flex-1 overflow-y-auto px-4 py-3">
                             @forelse ($selectedMessages as $message)
-                                <div wire:key="chat-msg-{{ $selected['key'] }}-{{ $message['id'] ?? $loop->index }}" class="text-xl">
-                                    <div class="flex items-baseline justify-between gap-2">
-                                        <div class="font-medium text-cod-gray-900 dark:text-cod-gray-100 truncate">
-                                            {{ $message['display_name'] }}
+                                <div wire:key="chat-msg-{{ $selected['key'] }}-{{ $message['id'] ?? $loop->index }}" @class(['pb-3 mb-3 border-b border-cod-gray-200/70 dark:border-cod-gray-700/70' => ! $loop->last])>
+                                    <div class="flex items-baseline justify-between gap-x-3">
+                                        <div class="min-w-0 text-base leading-tight text-cod-gray-900 dark:text-cod-gray-100">
+                                            <span class="font-medium">{{ $message['display_name'] }}</span>
                                             @if (! empty($message['display_email']))
-                                                <span class="text-base font-normal text-cod-gray-500 dark:text-cod-gray-400">{{ $message['display_email'] }}</span>
+                                                <span class="ml-1 text-sm font-normal text-cod-gray-500 dark:text-cod-gray-400">{{ $message['display_email'] }}</span>
                                             @endif
                                         </div>
-                                        <div class="shrink-0 text-base text-cod-gray-500 dark:text-cod-gray-400 tabular-nums">
-                                            {{ $message['timestamp'] ?? '—' }}
-                                        </div>
+                                        <div class="shrink-0 text-sm leading-tight text-cod-gray-500 dark:text-cod-gray-400 tabular-nums">{{ $message['timestamp'] ?? '—' }}</div>
                                     </div>
-                                    <div class="mt-0.5 text-cod-gray-800 dark:text-cod-gray-200 whitespace-pre-wrap break-words">
-                                        {{ $message['message'] ?? '' }}
-                                    </div>
+                                    {{-- Keep message flush in the tag: whitespace-pre-wrap preserves Blade indentation otherwise --}}
+                                    <p class="mt-1 text-left text-base leading-tight text-cod-gray-800 dark:text-cod-gray-200 whitespace-pre-wrap break-words">{{ $message['message'] ?? '' }}</p>
                                 </div>
                             @empty
-                                <div class="py-10 text-center text-xl text-cod-gray-500 dark:text-cod-gray-400">
+                                <div class="py-10 text-center text-base text-cod-gray-500 dark:text-cod-gray-400">
                                     No messages in this room.
                                 </div>
                             @endforelse

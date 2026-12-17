@@ -118,8 +118,11 @@ describe('Chat activity listing', function () {
             ->assertSet('hideEmpty', true)
             ->assertSee('Contra')
             ->assertSee('Super Mario World')
+            ->assertSee('Chat Player')
             ->assertSee('Boss fight time')
-            ->assertDontSee('1.999.json')
+            ->assertSee('Guest')
+            ->assertSee('Yoshi is the best')
+            ->assertDontSee('.json')
             ->assertViewHas('stats', function (array $stats) {
                 return $stats['rooms_with_messages'] === 2
                     && $stats['total_messages'] === 3
@@ -135,7 +138,8 @@ describe('Chat activity listing', function () {
         Livewire::actingAs($admin)
             ->test(ChatAudit::class)
             ->set('hideEmpty', false)
-            ->assertSee('1.999.json');
+            ->assertSee('Game #999')
+            ->assertDontSee('1.999.json');
     });
 
     it('filters by console', function () {
@@ -160,6 +164,17 @@ describe('Chat activity listing', function () {
             ->assertDontSee('Contra');
     });
 
+    it('filters by latest author name', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->set('search', 'Chat Player')
+            ->assertSee('Contra')
+            ->assertDontSee('Super Mario World');
+    });
+
     it('opens a room and shows hydrated user messages', function () {
         seedChatRooms();
         $admin = chatAdmin();
@@ -172,7 +187,40 @@ describe('Chat activity listing', function () {
             ->assertSee('chatplayer@example.com')
             ->assertSee('Ready for stage 3?')
             ->assertSee('Boss fight time')
+            ->assertSee('1.10.json')
             ->assertSeeHtml('wire:poll.visible.5s="refreshActivity"');
+    });
+
+    it('toggles sorting by column ascending and descending', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        $component = Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->assertSet('sortBy', 'last_activity')
+            ->assertSet('sortDir', 'desc');
+
+        $byActivityDesc = $component->viewData('rooms')->pluck('game_slug')->all();
+        expect($byActivityDesc[0])->toBe('contra');
+
+        $component->call('sortByColumn', 'game')
+            ->assertSet('sortBy', 'game')
+            ->assertSet('sortDir', 'asc');
+
+        $byGameAsc = $component->viewData('rooms')->pluck('game_slug')->all();
+        expect($byGameAsc)->toBe(['contra', 'super-mario-world']);
+
+        $component->call('sortByColumn', 'game')
+            ->assertSet('sortDir', 'desc');
+
+        $byGameDesc = $component->viewData('rooms')->pluck('game_slug')->all();
+        expect($byGameDesc)->toBe(['super-mario-world', 'contra']);
+
+        $component->call('sortByColumn', 'msgs')
+            ->assertSet('sortBy', 'msgs')
+            ->assertSet('sortDir', 'desc');
+
+        expect($component->viewData('rooms')->first()['game_slug'])->toBe('contra');
     });
 
     it('refreshes room data when a new message lands on disk', function () {

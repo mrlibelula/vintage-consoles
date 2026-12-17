@@ -27,6 +27,12 @@ class ChatAudit extends Component
     #[Url(as: 'room')]
     public ?string $selectedKey = null;
 
+    #[Url(as: 'sort')]
+    public string $sortBy = 'last_activity';
+
+    #[Url(as: 'dir')]
+    public string $sortDir = 'desc';
+
     public function selectRoom(string $key): void
     {
         $this->selectedKey = $key;
@@ -37,6 +43,22 @@ class ChatAudit extends Component
         $this->selectedKey = null;
     }
 
+    public function sortByColumn(string $column): void
+    {
+        if (! in_array($column, ['game', 'msgs', 'last_activity', 'latest'], true)) {
+            return;
+        }
+
+        if ($this->sortBy === $column) {
+            $this->sortDir = $this->sortDir === 'asc' ? 'desc' : 'asc';
+
+            return;
+        }
+
+        $this->sortBy = $column;
+        $this->sortDir = $column === 'game' || $column === 'latest' ? 'asc' : 'desc';
+    }
+
     public function refreshActivity(): void
     {
         // Re-render pulls fresh file data; selected room stays put.
@@ -45,7 +67,7 @@ class ChatAudit extends Component
     public function render()
     {
         $rooms = $this->scanRooms();
-        $filtered = $this->filterRooms($rooms);
+        $filtered = $this->sortRooms($this->filterRooms($rooms));
 
         $stats = $this->buildStats($filtered);
 
@@ -81,6 +103,7 @@ class ChatAudit extends Component
      *   last_message_at: string|null,
      *   last_preview: string|null,
      *   last_user_id: int|null,
+     *   last_author: string|null,
      *   messages: array<int, array<string, mixed>>,
      *   modified_at: int|null
      * }>
@@ -119,7 +142,7 @@ class ChatAudit extends Component
             ->get(['id', 'console_id', 'title', 'slug'])
             ->keyBy(fn (Game $game) => $game->console_id.'.'.$game->id);
 
-        return $parsedKeys->map(function (array $meta) use ($disk, $consoles, $games) {
+        $rooms = $parsedKeys->map(function (array $meta) use ($disk, $consoles, $games) {
             $raw = $disk->get($meta['path']);
             $decoded = json_decode($raw ?: '[]', true);
             $messages = is_array($decoded) ? array_values($decoded) : [];
@@ -144,6 +167,10 @@ class ChatAudit extends Component
                 $modifiedAt = null;
             }
 
+            $lastUserId = isset($last['user_id']) && $last['user_id'] !== null
+                ? (int) $last['user_id']
+                : null;
+
             return [
                 'key' => $meta['key'],
                 'path' => $meta['path'],
@@ -156,16 +183,39 @@ class ChatAudit extends Component
                 'message_count' => count($messages),
                 'last_message_at' => isset($last['timestamp']) ? (string) $last['timestamp'] : null,
                 'last_preview' => isset($last['message']) ? (string) $last['message'] : null,
-                'last_user_id' => isset($last['user_id']) && $last['user_id'] !== null
-                    ? (int) $last['user_id']
-                    : null,
+                'last_user_id' => $lastUserId,
+                'last_username' => isset($last['username']) ? (string) $last['username'] : null,
+                'last_author' => null,
                 'messages' => $messages,
                 'modified_at' => $modifiedAt,
             ];
-        })->sortByDesc(function (array $room) {
-            return $room['last_message_at']
-                ?? ($room['modified_at'] ? Carbon::createFromTimestamp($room['modified_at'])->toDateTimeString() : '')
-                ?? '';
+        });
+
+        $userIds = $rooms
+            ->pluck('last_user_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $users = User::query()
+            ->whereIn('id', $userIds)
+            ->get(['id', 'name'])
+            ->keyBy('id');
+
+        return $rooms->map(function (array $room) use ($users) {
+            if ($room['last_preview'] === null) {
+                $room['last_author'] = null;
+            } elseif ($room['last_user_id'] !== null) {
+                $room['last_author'] = $users->get($room['last_user_id'])?->name
+                    ?? ('User #'.$room['last_user_id']);
+            } else {
+                $room['last_author'] = $room['last_username'] ?: 'Guest';
+            }
+
+            unset($room['last_username']);
+
+            return $room;
         })->values();
     }
 
@@ -191,6 +241,7 @@ class ChatAudit extends Component
                         (string) ($room['game_slug'] ?? ''),
                         (string) ($room['console_short_name'] ?? ''),
                         (string) ($room['last_preview'] ?? ''),
+                        (string) ($room['last_author'] ?? ''),
                         (string) $room['key'],
                     ];
 
@@ -213,6 +264,34 @@ class ChatAudit extends Component
                 });
             })
             ->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $rooms
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function sortRooms(Collection $rooms): Collection
+    {
+        $ascending = $this->sortDir === 'asc';
+
+        $sorted = match ($this->sortBy) {
+            'game' => $rooms->sortBy(
+                fn (array $room) => mb_strtolower((string) ($room['game_title'] ?? ('game #'.$room['game_id']))),
+                SORT_NATURAL
+            ),
+            'msgs' => $rooms->sortBy(fn (array $room) => (int) $room['message_count']),
+            'latest' => $rooms->sortBy(
+                fn (array $room) => mb_strtolower((string) ($room['last_author'] ?? '')),
+                SORT_NATURAL
+            ),
+            default => $rooms->sortBy(
+                fn (array $room) => (string) ($room['last_message_at']
+                    ?? ($room['modified_at'] ? Carbon::createFromTimestamp($room['modified_at'])->toDateTimeString() : '')
+                    ?? '')
+            ),
+        };
+
+        return ($ascending ? $sorted : $sorted->reverse())->values();
     }
 
     /**
