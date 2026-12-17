@@ -17,6 +17,7 @@ class VisitorLog extends Model
         'is_admin',
         'session_id',
         'ip_address',
+        'location',
         'path',
         'route_name',
         'console_short_name',

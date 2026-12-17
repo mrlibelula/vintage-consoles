@@ -206,6 +206,7 @@ class VisitorAudit extends Component
             $query->where(function (Builder $builder) use ($like) {
                 $builder->where('path', 'like', $like)
                     ->orWhere('ip_address', 'like', $like)
+                    ->orWhere('location', 'like', $like)
                     ->orWhere('game_slug', 'like', $like)
                     ->orWhere('console_short_name', 'like', $like)
                     ->orWhere('route_name', 'like', $like)

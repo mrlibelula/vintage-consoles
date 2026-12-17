@@ -166,7 +166,7 @@
                         id="visitor-search"
                         type="search"
                         wire:model.live.debounce.400ms="search"
-                        placeholder="User, email, IP, path, game…"
+                        placeholder="User, email, IP, location, path, game…"
                         class="form-field w-full px-3 py-2 text-xl"
                     >
                 </div>
@@ -288,8 +288,17 @@
                                     <div>{{ $log->browser ?: '—' }}</div>
                                     <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 capitalize">{{ $log->device_type ?: '—' }}</div>
                                 </td>
-                                <td class="px-4 py-3 whitespace-nowrap align-top font-mono text-base">
-                                    {{ $log->ip_address ?: '—' }}
+                                <td class="px-4 py-3 whitespace-nowrap align-top">
+                                    @if ($log->location)
+                                        <div class="text-base text-cod-gray-800 dark:text-cod-gray-200">{{ $log->location }}</div>
+                                    @endif
+                                    <div @class([
+                                        'font-mono text-base',
+                                        'text-cod-gray-800 dark:text-cod-gray-200' => ! $log->location,
+                                        'text-cod-gray-500 dark:text-cod-gray-400' => (bool) $log->location,
+                                    ])>
+                                        {{ $log->ip_address ?: '—' }}
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3 align-top max-w-[14rem]">
                                     @if ($log->referer)

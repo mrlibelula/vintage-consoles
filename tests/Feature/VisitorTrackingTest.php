@@ -4,6 +4,7 @@ use App\Models\Console;
 use App\Models\Game;
 use App\Models\User;
 use App\Models\VisitorLog;
+use App\Services\IpGeolocationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 
@@ -35,6 +36,24 @@ it('logs a human GET navigation', function () {
         ->and($log->device_type)->toBe('desktop')
         ->and($log->is_admin)->toBeFalse()
         ->and($log->user_id)->toBeNull();
+});
+
+it('stores resolved geolocation on visitor logs', function () {
+    $this->mock(IpGeolocationService::class, function ($mock) {
+        $mock->shouldReceive('lookup')
+            ->once()
+            ->andReturn('Dallas, Texas, US');
+    });
+
+    $this->withHeaders(humanUa())
+        ->get(route('about'))
+        ->assertOk();
+
+    $log = VisitorLog::query()->first();
+
+    expect($log)->not->toBeNull()
+        ->and($log->ip_address)->not->toBeEmpty()
+        ->and($log->location)->toBe('Dallas, Texas, US');
 });
 
 it('logs authenticated users and tags admins', function () {

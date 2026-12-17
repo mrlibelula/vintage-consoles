@@ -33,6 +33,7 @@ function seedVisitorLogs(): void
         'is_admin' => false,
         'session_id' => 'sess-player',
         'ip_address' => '203.0.113.10',
+        'location' => 'Caracas, Capital District, VE',
         'path' => '/emulator/nes/contra',
         'route_name' => 'play',
         'console_short_name' => 'nes',
@@ -49,6 +50,7 @@ function seedVisitorLogs(): void
         'is_admin' => false,
         'session_id' => 'sess-guest',
         'ip_address' => '198.51.100.20',
+        'location' => 'Bogotá, Cundinamarca, CO',
         'path' => '/games/genres/action',
         'route_name' => 'genres',
         'console_short_name' => null,
@@ -171,6 +173,24 @@ describe('Visitor audit filters', function () {
             ->set('search', '203.0.113.10')
             ->assertSee('Player One')
             ->assertDontSee('/games/genres/action');
+    });
+
+    it('shows and filters by visit location', function () {
+        seedVisitorLogs();
+        $admin = visitorAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(VisitorAudit::class)
+            ->assertSee('Caracas, Capital District, VE')
+            ->assertSee('203.0.113.10')
+            ->set('search', 'Bogotá')
+            ->assertSee('/games/genres/action')
+            ->assertSee('198.51.100.20')
+            ->assertViewHas('logs', function ($logs) {
+                return $logs->count() === 1
+                    && $logs->first()->location === 'Bogotá, Cundinamarca, CO'
+                    && $logs->first()->path === '/games/genres/action';
+            });
     });
 
     it('shows today stats for non-admin visits', function () {

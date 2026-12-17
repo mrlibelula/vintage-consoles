@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\VisitorLog;
+use App\Services\IpGeolocationService;
 use App\Support\BotDetector;
 use App\Support\BrowserLabel;
 use Closure;
@@ -98,11 +99,14 @@ class TrackVisitorNavigation
             $ua = (string) $request->userAgent();
             $route = $request->route();
 
+            $ip = $request->ip();
+
             VisitorLog::query()->create([
                 'user_id' => $user?->id,
                 'is_admin' => $user ? $user->hasRole('admin') : false,
                 'session_id' => $request->hasSession() ? $request->session()->getId() : null,
-                'ip_address' => $request->ip(),
+                'ip_address' => $ip,
+                'location' => app(IpGeolocationService::class)->lookup($ip),
                 'path' => '/'.ltrim($request->path(), '/'),
                 'route_name' => $route?->getName(),
                 'console_short_name' => $this->stringParam($route?->parameter('console_short_name')),
