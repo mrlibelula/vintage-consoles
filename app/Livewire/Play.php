@@ -10,6 +10,7 @@ use App\Models\YoutubeVideoProgress;
 use App\Service\Tool;
 use App\Services\CheatSheetService;
 use App\Services\GameRepository;
+use App\Services\TelegramService;
 use App\Support\GameIgdbPresenter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -178,30 +179,41 @@ class Play extends Component
             return;
         }
 
-        if ($this->input) {
-            $userId    = auth()->id();
-            $message   = $this->input;
-            $timestamp = date('Y-m-d H:i:s');
-            $messageId = $this->generateNewMessageId();
-
-            $messageObject = [
-                'id'        => $messageId,
-                'user_id'   => $userId,
-                'user_color'=> 'amber',
-                'message'   => $message,
-                'timestamp' => $timestamp,
-                'ip'        => '',
-                'is_mobile' => false,
-            ];
-
-            $messages   = $this->getMessages();
-            $messages[] = $messageObject;
-            $this->updateMessagesFile($messages);
-            $messages = Tool::sortByDate($messages, 'timestamp');
-            $messages = collect($messages)->take($this->take)->toArray();
-            $this->dispatch('updateChatMessages', $messages);
+        $message = trim((string) $this->input);
+        if ($message === '') {
             $this->input = '';
+
+            return;
         }
+
+        $userId = auth()->id();
+        $timestamp = date('Y-m-d H:i:s');
+        $messageId = $this->generateNewMessageId();
+
+        $messageObject = [
+            'id' => $messageId,
+            'user_id' => $userId,
+            'user_color' => 'amber',
+            'message' => $message,
+            'timestamp' => $timestamp,
+            'ip' => '',
+            'is_mobile' => false,
+        ];
+
+        $messages = $this->getMessages();
+        $messages[] = $messageObject;
+        $this->updateMessagesFile($messages);
+        $messages = Tool::sortByDate($messages, 'timestamp');
+        $messages = collect($messages)->take($this->take)->toArray();
+        $this->dispatch('updateChatMessages', $messages);
+        $this->input = '';
+
+        app(TelegramService::class)->notifyChatMessage(
+            auth()->user(),
+            $this->console,
+            $this->game,
+            $message
+        );
     }
 
     public function updateMessagesFile(array $messages): void

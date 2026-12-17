@@ -20,7 +20,7 @@
 @endphp
 
 <div
-    class="play-session-bar {{ $isArcade ? '' : 'max-play:hidden' }}"
+    class="play-session-bar"
     x-data="{
         hotkeysOpen: false,
         dock: null,
@@ -28,6 +28,17 @@
         slotTotal: {{ (int) $saveSlotsTotal }},
         usedSlots: @js($occupiedSlots),
         slotMessageHandler: null,
+        gamepadConnected: false,
+        gamepadConnectedHandler: null,
+        gamepadDisconnectedHandler: null,
+        syncGamepad() {
+            try {
+                const pads = navigator.getGamepads ? navigator.getGamepads() : []
+                this.gamepadConnected = Array.from(pads || []).some((pad) => !!pad)
+            } catch (_error) {
+                this.gamepadConnected = false
+            }
+        },
         isUsed(slot) {
             return this.usedSlots.includes(Number(slot))
         },
@@ -92,10 +103,25 @@
             this.dock = this.$el.closest('.play-emulator-dock')
             this.slotMessageHandler = (event) => this.onSlotMessage(event)
             window.addEventListener('message', this.slotMessageHandler)
+            @unless ($isPc)
+            this.syncGamepad()
+            this.gamepadConnectedHandler = () => { this.gamepadConnected = true }
+            this.gamepadDisconnectedHandler = () => { this.syncGamepad() }
+            window.addEventListener('gamepadconnected', this.gamepadConnectedHandler)
+            window.addEventListener('gamepaddisconnected', this.gamepadDisconnectedHandler)
+            @endunless
             return () => {
                 if (this.slotMessageHandler) {
                     window.removeEventListener('message', this.slotMessageHandler)
                 }
+                @unless ($isPc)
+                if (this.gamepadConnectedHandler) {
+                    window.removeEventListener('gamepadconnected', this.gamepadConnectedHandler)
+                }
+                if (this.gamepadDisconnectedHandler) {
+                    window.removeEventListener('gamepaddisconnected', this.gamepadDisconnectedHandler)
+                }
+                @endunless
             }
         },
         openHotkeys() {
@@ -114,7 +140,19 @@
         },
     }"
 >
-    <div class="play-session-bar__meta">
+    @unless ($isPc)
+    <div class="play-gamepad-tip" role="status" aria-live="polite">
+        <x-pixelarticon name="gamepad" :size="16" class="play-gamepad-tip__icon" />
+        <span x-show="!gamepadConnected" x-cloak>
+            USB gamepad supported — plug in your controller to play
+        </span>
+        <span x-show="gamepadConnected" x-cloak class="text-green-700 dark:text-green-400">
+            USB gamepad connected
+        </span>
+    </div>
+    @endunless
+
+    <div class="play-session-bar__meta {{ $isArcade ? '' : 'max-play:hidden' }}">
         <div class="flex min-w-0 items-center gap-x-2 whitespace-nowrap">
             <a
                 wire:navigate

@@ -194,7 +194,16 @@
 
 /* Session bar: body uses text-2xl — pin caption sizes so they never inherit that */
 .play-session-bar {
-    @apply flex min-h-[1.75rem] items-center rounded-md bg-transparent px-2.5 py-0.5;
+    @apply flex min-h-[1.75rem] flex-col justify-center gap-y-0.5 rounded-md bg-transparent px-2.5 py-0.5;
+}
+
+.play-gamepad-tip {
+    @apply inline-flex max-w-full items-center gap-x-1.5 leading-none text-cod-gray-600 dark:text-cod-gray-400;
+    font-size: 0.65rem;
+}
+
+.play-gamepad-tip__icon {
+    @apply shrink-0 text-rose-600 dark:text-rose-400;
 }
 
 .play-session-bar-slot {

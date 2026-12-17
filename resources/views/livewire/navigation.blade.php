@@ -207,6 +207,12 @@
                                     {{ __('Backup / Restore') }}
                                 </span>
                             </x-dropdown-link>
+                            <x-dropdown-link href="{{ route('admin.visitors') }}">
+                                <span class="inline-flex items-center gap-x-2">
+                                    <x-pixelarticon name="user" :size="20" />
+                                    {{ __('Visitor Audit') }}
+                                </span>
+                            </x-dropdown-link>
                         @endif
 
                         <x-dropdown-link href="{{ route('about') }}">
@@ -452,6 +458,12 @@
                         <span class="inline-flex items-center gap-x-2">
                             <x-pixelarticon name="save" :size="20" />
                             {{ __('Backup / Restore') }}
+                        </span>
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link href="{{ route('admin.visitors') }}" :active="request()->routeIs('admin.visitors')">
+                        <span class="inline-flex items-center gap-x-2">
+                            <x-pixelarticon name="user" :size="20" />
+                            {{ __('Visitor Audit') }}
                         </span>
                     </x-responsive-nav-link>
                 @endif

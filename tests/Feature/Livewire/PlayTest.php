@@ -5,8 +5,10 @@ use App\Models\Console;
 use App\Models\Game;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -217,6 +219,95 @@ describe('Chat message management', function () {
             ])
             ->set('input', 'Hello world')
             ->assertSet('input', '');
+    });
+
+    it('notifies telegram when a regular user sends a chat message', function () {
+        Http::fake([
+            'api.telegram.org/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        config([
+            'telegram.bot_token' => 'test-token',
+            'telegram.chat_id' => '123456',
+            'telegram.notifications_enabled' => true,
+        ]);
+
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
+
+        $console = playNesConsole();
+        playNesGame($console);
+        $user = User::factory()->create(['name' => 'Chatty']);
+        $user->assignRole('user');
+
+        Livewire::actingAs($user)
+            ->test(Play::class, [
+                'console_short_name' => 'nes',
+                'game_title_slug' => 'super-mario-bros',
+            ])
+            ->set('input', 'hello from chat');
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), 'sendMessage')
+                && str_contains((string) $request['text'], 'hello from chat')
+                && str_contains((string) $request['text'], 'Chatty');
+        });
+    });
+
+    it('does not notify telegram when an admin sends a chat message', function () {
+        Http::fake();
+
+        config([
+            'telegram.bot_token' => 'test-token',
+            'telegram.chat_id' => '123456',
+            'telegram.notifications_enabled' => true,
+        ]);
+
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+
+        $console = playNesConsole();
+        playNesGame($console);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        Livewire::actingAs($admin)
+            ->test(Play::class, [
+                'console_short_name' => 'nes',
+                'game_title_slug' => 'super-mario-bros',
+            ])
+            ->set('input', 'admin quiet message');
+
+        Http::assertNothingSent();
+    });
+});
+
+describe('USB gamepad notice', function () {
+    it('shows the USB gamepad tip on non-PC games', function () {
+        $console = playNesConsole();
+        playNesGame($console);
+
+        Livewire::test(Play::class, [
+            'console_short_name' => 'nes',
+            'game_title_slug' => 'super-mario-bros',
+        ])->assertSee('USB gamepad supported', false);
+    });
+
+    it('hides the USB gamepad tip on PC games', function () {
+        $pcConsole = Console::factory()->create([
+            'short_name' => 'pc',
+            'long_name' => 'PC / MS-DOS',
+        ]);
+        Game::factory()->create([
+            'console_id' => $pcConsole->id,
+            'title' => 'Doom',
+            'slug' => 'doom',
+            'rom' => null,
+        ]);
+
+        Livewire::test(Play::class, [
+            'console_short_name' => 'pc',
+            'game_title_slug' => 'doom',
+        ])->assertDontSee('USB gamepad supported');
     });
 });
 
