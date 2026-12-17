@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\Console;
 use App\Models\Game;
 use App\Models\User;
+use App\Service\Tool;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -39,20 +40,26 @@ class ChatAudit extends Component
     public function selectRoom(string $key): void
     {
         $this->selectedKey = $key;
+        $this->loaderOff();
     }
 
     public function clearSelection(): void
     {
         $this->selectedKey = null;
+        $this->loaderOff();
     }
 
     public function setView(string $view): void
     {
         if (! in_array($view, ['rooms', 'messages'], true)) {
+            $this->loaderOff();
+
             return;
         }
 
         if ($this->view === $view) {
+            $this->loaderOff();
+
             return;
         }
 
@@ -65,6 +72,8 @@ class ChatAudit extends Component
             $this->sortBy = 'last_activity';
             $this->sortDir = 'desc';
         }
+
+        $this->loaderOff();
     }
 
     public function filterByUser(string $query): void
@@ -80,22 +89,46 @@ class ChatAudit extends Component
             : ['game', 'msgs', 'last_activity', 'latest'];
 
         if (! in_array($column, $allowed, true)) {
+            $this->loaderOff();
+
             return;
         }
 
         if ($this->sortBy === $column) {
             $this->sortDir = $this->sortDir === 'asc' ? 'desc' : 'asc';
+            $this->loaderOff();
 
             return;
         }
 
         $this->sortBy = $column;
         $this->sortDir = in_array($column, ['game', 'latest', 'author'], true) ? 'asc' : 'desc';
+        $this->loaderOff();
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->loaderOff();
+    }
+
+    public function updatedConsoleFilter(): void
+    {
+        $this->loaderOff();
+    }
+
+    public function updatedHideEmpty(): void
+    {
+        $this->loaderOff();
     }
 
     public function refreshActivity(): void
     {
-        // Re-render pulls fresh file data; selected room stays put.
+        // Poll-only refresh — do not flash the top loader.
+    }
+
+    private function loaderOff(): void
+    {
+        Tool::loadersOff($this, ['loader-top-off']);
     }
 
     public function render()

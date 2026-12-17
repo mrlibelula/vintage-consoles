@@ -195,6 +195,12 @@
                                     {{ __('Game Manager') }}
                                 </span>
                             </x-dropdown-link>
+                            <x-dropdown-link href="{{ route('admin.users') }}">
+                                <span class="inline-flex items-center gap-x-2">
+                                    <x-pixelarticon name="user" :size="20" />
+                                    {{ __('User Manager') }}
+                                </span>
+                            </x-dropdown-link>
                             <x-dropdown-link href="{{ route('admin.fonts') }}">
                                 <span class="inline-flex items-center gap-x-2">
                                     <x-pixelarticon name="font" :size="20" />
@@ -452,6 +458,12 @@
                         <span class="inline-flex items-center gap-x-2">
                             <x-pixelarticon name="gamepad" :size="20" />
                             {{ __('Game Manager') }}
+                        </span>
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link href="{{ route('admin.users') }}" :active="request()->routeIs('admin.users')">
+                        <span class="inline-flex items-center gap-x-2">
+                            <x-pixelarticon name="user" :size="20" />
+                            {{ __('User Manager') }}
                         </span>
                     </x-responsive-nav-link>
                     <x-responsive-nav-link href="{{ route('admin.fonts') }}" :active="request()->routeIs('admin.fonts')">

@@ -51,6 +51,7 @@
                     <button
                         type="button"
                         wire:click="setView('rooms')"
+                        @click="$dispatch('loader-top-on')"
                         @class([
                             'px-3 py-1.5 rounded-md text-xl transition',
                             'bg-rose-600 text-white' => $view === 'rooms',
@@ -62,6 +63,7 @@
                     <button
                         type="button"
                         wire:click="setView('messages')"
+                        @click="$dispatch('loader-top-on')"
                         @class([
                             'px-3 py-1.5 rounded-md text-xl transition',
                             'bg-rose-600 text-white' => $view === 'messages',
@@ -79,6 +81,7 @@
                             id="chat-search"
                             type="search"
                             wire:model.live.debounce.400ms="search"
+                            @input="$dispatch('loader-top-on')"
                             placeholder="Game, user, email, message…"
                             class="form-field w-full px-3 py-2 text-xl"
                         >
@@ -86,7 +89,12 @@
 
                     <div>
                         <label for="chat-console" class="block text-base text-cod-gray-600 dark:text-cod-gray-400 mb-1">Console</label>
-                        <select id="chat-console" wire:model.live="consoleFilter" class="form-field w-full px-3 py-2 text-xl">
+                        <select
+                            id="chat-console"
+                            wire:model.live="consoleFilter"
+                            @change="$dispatch('loader-top-on')"
+                            class="form-field w-full px-3 py-2 text-xl"
+                        >
                             <option value="all">All</option>
                             @foreach ($consoles as $console)
                                 <option value="{{ $console->id }}">{{ strtoupper($console->short_name) }}</option>
@@ -100,6 +108,7 @@
                                 <input
                                     type="checkbox"
                                     wire:model.live="hideEmpty"
+                                    @change="$dispatch('loader-top-on')"
                                     class="h-4 w-4 rounded border-cod-gray-300 dark:border-cod-gray-600 text-rose-600 focus:ring-rose-500"
                                 >
                                 <span class="text-xl text-cod-gray-800 dark:text-cod-gray-200">Hide empty rooms</span>
@@ -126,6 +135,7 @@
                                                 <button
                                                     type="button"
                                                     wire:click="sortByColumn('{{ $column }}')"
+                                                    @click="$dispatch('loader-top-on')"
                                                     class="inline-flex items-center gap-x-1 hover:text-cod-gray-800 dark:hover:text-cod-gray-200 {{ $sortBy === $column ? 'text-cod-gray-800 dark:text-cod-gray-100' : '' }}"
                                                 >
                                                     <span>{{ $label }}</span>
@@ -143,6 +153,7 @@
                                         <tr
                                             wire:key="chat-room-{{ $room['key'] }}"
                                             wire:click="selectRoom('{{ $room['key'] }}')"
+                                            @click="$dispatch('loader-top-on')"
                                             class="text-xl text-cod-gray-800 dark:text-cod-gray-200 cursor-pointer transition {{ $selected && $selected['key'] === $room['key'] ? 'bg-rose-50 dark:bg-rose-950/40' : 'hover:bg-cod-gray-100 dark:hover:bg-cod-gray-700/60' }}"
                                         >
                                             <td class="px-4 py-3 align-top">
@@ -190,6 +201,7 @@
                                                     <button
                                                         type="button"
                                                         wire:click.stop="filterByUser(@js($room['last_author'] ?? ''))"
+                                                        @click.stop="$dispatch('loader-top-on')"
                                                         class="font-medium text-cod-gray-900 dark:text-cod-gray-100 truncate hover:underline text-left"
                                                         title="{{ $room['last_author'] }}"
                                                     >
@@ -230,6 +242,7 @@
                                                 <button
                                                     type="button"
                                                     wire:click="sortByColumn('{{ $column }}')"
+                                                    @click="$dispatch('loader-top-on')"
                                                     class="inline-flex items-center gap-x-1 hover:text-cod-gray-800 dark:hover:text-cod-gray-200 {{ $sortBy === $column ? 'text-cod-gray-800 dark:text-cod-gray-100' : '' }}"
                                                 >
                                                     <span>{{ $label }}</span>
@@ -248,6 +261,7 @@
                                         <tr
                                             wire:key="chat-msg-row-{{ $row['id'] }}"
                                             wire:click="selectRoom('{{ $row['room_key'] }}')"
+                                            @click="$dispatch('loader-top-on')"
                                             class="text-xl text-cod-gray-800 dark:text-cod-gray-200 cursor-pointer transition {{ $selected && $selected['key'] === $row['room_key'] ? 'bg-rose-50 dark:bg-rose-950/40' : 'hover:bg-cod-gray-100 dark:hover:bg-cod-gray-700/60' }}"
                                         >
                                             <td class="px-4 py-3 align-top">
@@ -260,6 +274,7 @@
                                                 <button
                                                     type="button"
                                                     wire:click.stop="filterByUser(@js($row['display_name']))"
+                                                    @click.stop="$dispatch('loader-top-on')"
                                                     class="font-medium text-cod-gray-900 dark:text-cod-gray-100 truncate hover:underline text-left"
                                                 >
                                                     {{ $row['display_name'] }}
@@ -321,6 +336,7 @@
                             <button
                                 type="button"
                                 wire:click="clearSelection"
+                                @click="$dispatch('loader-top-on')"
                                 class="shrink-0 text-base leading-none text-cod-gray-500 hover:text-cod-gray-800 dark:hover:text-cod-gray-200"
                             >
                                 Close
@@ -335,6 +351,7 @@
                                             <button
                                                 type="button"
                                                 wire:click="filterByUser(@js($message['display_name']))"
+                                                @click="$dispatch('loader-top-on')"
                                                 class="font-medium hover:underline"
                                             >{{ $message['display_name'] }}</button>
                                             @if (! empty($message['display_email']))
