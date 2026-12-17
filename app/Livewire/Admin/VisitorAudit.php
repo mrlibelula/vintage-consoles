@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\User;
 use App\Models\VisitorLog;
+use App\Service\Tool;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -58,6 +59,11 @@ class VisitorAudit extends Component
     public function updatingHideAdmins(): void
     {
         $this->resetPage();
+    }
+
+    public function updatedPage(): void
+    {
+        Tool::loadersOff($this);
     }
 
     public function pruneOld(): void

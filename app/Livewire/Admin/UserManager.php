@@ -196,7 +196,9 @@ class UserManager extends Component
 
                 $query->where(function ($builder) use ($term) {
                     $builder->where('name', 'like', $term)
-                        ->orWhere('email', 'like', $term);
+                        ->orWhere('email', 'like', $term)
+                        ->orWhere('registered_ip', 'like', $term)
+                        ->orWhere('registered_location', 'like', $term);
                 });
             })
             ->when($this->roleFilter === 'admin', fn ($query) => $query->role('admin'))

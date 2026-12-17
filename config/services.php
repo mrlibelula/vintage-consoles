@@ -37,4 +37,10 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL', 'http://localhost') . '/login/google/redirect'),
     ],
 
+    'geoip' => [
+        'enabled' => env('GEOIP_ENABLED', true),
+        'timeout' => (int) env('GEOIP_TIMEOUT', 2),
+        'cache_ttl_days' => (int) env('GEOIP_CACHE_TTL_DAYS', 30),
+    ],
+
 ];

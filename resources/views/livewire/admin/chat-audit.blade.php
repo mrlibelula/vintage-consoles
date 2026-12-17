@@ -82,7 +82,7 @@
                             type="search"
                             wire:model.live.debounce.400ms="search"
                             @input="$dispatch('loader-top-on')"
-                            placeholder="Game, user, email, message…"
+                            placeholder="Game, user, email, IP, location, message…"
                             class="form-field w-full px-3 py-2 text-xl"
                         >
                     </div>
@@ -282,6 +282,19 @@
                                                 @if (! empty($row['display_email']))
                                                     <div class="truncate text-base text-cod-gray-500 dark:text-cod-gray-400">{{ $row['display_email'] }}</div>
                                                 @endif
+                                                @if (! empty($row['location']) || ! empty($row['ip']))
+                                                    <div class="truncate text-base text-cod-gray-500 dark:text-cod-gray-400">
+                                                        @if (! empty($row['location']))
+                                                            {{ $row['location'] }}
+                                                        @endif
+                                                        @if (! empty($row['ip']))
+                                                            @if (! empty($row['location']))
+                                                                <span class="text-cod-gray-400 dark:text-cod-gray-500">·</span>
+                                                            @endif
+                                                            <span class="font-mono">{{ $row['ip'] }}</span>
+                                                        @endif
+                                                    </div>
+                                                @endif
                                             </td>
                                             <td class="px-4 py-3 whitespace-nowrap align-top">
                                                 @if ($row['timestamp'])
@@ -356,6 +369,19 @@
                                             >{{ $message['display_name'] }}</button>
                                             @if (! empty($message['display_email']))
                                                 <span class="ml-1 text-sm font-normal text-cod-gray-500 dark:text-cod-gray-400">{{ $message['display_email'] }}</span>
+                                            @endif
+                                            @if (! empty($message['location']) || ! empty($message['ip']))
+                                                <div class="mt-0.5 text-sm font-normal text-cod-gray-500 dark:text-cod-gray-400">
+                                                    @if (! empty($message['location']))
+                                                        {{ $message['location'] }}
+                                                    @endif
+                                                    @if (! empty($message['ip']))
+                                                        @if (! empty($message['location']))
+                                                            <span class="text-cod-gray-400 dark:text-cod-gray-500">·</span>
+                                                        @endif
+                                                        <span class="font-mono">{{ $message['ip'] }}</span>
+                                                    @endif
+                                                </div>
                                             @endif
                                         </div>
                                         <div class="shrink-0 text-sm leading-tight text-cod-gray-500 dark:text-cod-gray-400 tabular-nums">{{ $message['timestamp'] ?? '—' }}</div>

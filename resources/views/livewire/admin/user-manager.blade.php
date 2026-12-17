@@ -67,7 +67,7 @@
                     @input="$dispatch('loader-top-on')"
                     id="user-search"
                     type="search"
-                    placeholder="Name or email…"
+                    placeholder="Name, email, IP, or location…"
                     class="form-field w-full px-3 py-2"
                 >
             </div>
@@ -111,6 +111,19 @@
                                 <span class="text-cod-gray-400 dark:text-cod-gray-500">·</span>
                                 {{ $user->created_at?->timezone(config('app.timezone'))->format('H:i') ?? '' }}
                             </div>
+                            @if ($user->registered_ip || $user->registered_location)
+                                <div class="text-base text-cod-gray-500 dark:text-cod-gray-400 mt-0.5">
+                                    @if ($user->registered_location)
+                                        <span>{{ $user->registered_location }}</span>
+                                    @endif
+                                    @if ($user->registered_ip)
+                                        @if ($user->registered_location)
+                                            <span class="text-cod-gray-400 dark:text-cod-gray-500">·</span>
+                                        @endif
+                                        <span class="font-mono">{{ $user->registered_ip }}</span>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
 
                         <div class="flex items-center gap-3 shrink-0">

@@ -107,7 +107,38 @@ it('notifies chat messages for regular users with escaped content', function () 
             && str_contains($text, 'Xivitent')
             && str_contains($text, 'xivi@example.com')
             && str_contains($text, 'hello &lt;script&gt;alert(1)&lt;/script&gt;')
-            && str_contains($text, 'super-mario-bros-3');
+            && str_contains($text, 'super-mario-bros-3')
+            && ! str_contains($text, 'Location:');
+    });
+});
+
+it('includes location in telegram chat alerts when provided', function () {
+    Http::fake([
+        'api.telegram.org/*' => Http::response(['ok' => true], 200),
+    ]);
+
+    [$console, $game] = telegramConsoleAndGame();
+    $user = User::factory()->create([
+        'name' => 'Traveler',
+        'email' => 'travel@example.com',
+    ]);
+    $user->assignRole('user');
+
+    $ok = app(TelegramService::class)->notifyChatMessage(
+        $user,
+        $console,
+        $game,
+        'hello from abroad',
+        'Lisbon, Lisbon, PT'
+    );
+
+    expect($ok)->toBeTrue();
+
+    Http::assertSent(function ($request) {
+        $text = (string) $request['text'];
+
+        return str_contains($text, 'Location: Lisbon, Lisbon, PT')
+            && str_contains($text, 'hello from abroad');
     });
 });
 

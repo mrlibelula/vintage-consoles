@@ -224,4 +224,33 @@ describe('Visitor audit filters', function () {
             ->assertSee('Player One')
             ->assertDontSee('/games/genres/action');
     });
+
+    it('turns off the top loader after pagination completes', function () {
+        $admin = visitorAdmin();
+
+        foreach (range(1, 3) as $i) {
+            VisitorLog::query()->create([
+                'user_id' => null,
+                'is_admin' => false,
+                'session_id' => "sess-page-{$i}",
+                'ip_address' => "203.0.113.{$i}",
+                'path' => "/page-{$i}",
+                'route_name' => 'home',
+                'console_short_name' => null,
+                'game_slug' => null,
+                'referer' => null,
+                'user_agent' => 'Mozilla/5.0',
+                'browser' => 'Chrome',
+                'device_type' => 'desktop',
+                'created_at' => now()->subMinutes($i),
+            ]);
+        }
+
+        Livewire::actingAs($admin)
+            ->test(VisitorAudit::class)
+            ->set('perPage', 1)
+            ->call('nextPage')
+            ->assertDispatched('loader-top-off')
+            ->assertDispatched('skeleton-lista-off');
+    });
 });

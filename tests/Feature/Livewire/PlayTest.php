@@ -709,6 +709,40 @@ describe('Live chat input', function () {
         expect(collect($messages)->pluck('message')->all())->toContain('Sent from button');
     });
 
+    it('persists ip and location on chat messages', function () {
+        Http::fake([
+            'api.telegram.org/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        $this->mock(\App\Services\IpGeolocationService::class, function ($mock) {
+            $mock->shouldReceive('lookup')
+                ->once()
+                ->andReturn('Seattle, Washington, US');
+        });
+
+        $user = User::factory()->create();
+        $console = playNesConsole();
+        $game = playNesGame($console);
+        $path = "chat/{$console->id}.{$game->id}.json";
+
+        $this->actingAs($user);
+
+        Livewire::test(Play::class, [
+            'console_short_name' => 'nes',
+            'game_title_slug' => 'super-mario-bros',
+        ])
+            ->set('input', 'Hello from Seattle')
+            ->call('sendMessage')
+            ->assertSet('input', '');
+
+        $stored = collect(json_decode(Storage::disk('data')->get($path), true));
+        $saved = $stored->firstWhere('message', 'Hello from Seattle');
+
+        expect($saved)->not->toBeNull()
+            ->and($saved['ip'] ?? null)->not->toBeEmpty()
+            ->and($saved['location'] ?? null)->toBe('Seattle, Washington, US');
+    });
+
     it('does not persist messages from guests', function () {
         $console = playNesConsole();
         $game    = playNesGame($console);

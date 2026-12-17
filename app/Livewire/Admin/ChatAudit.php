@@ -275,12 +275,17 @@ class ChatAudit extends Component
                     : null;
                 $user = $userId !== null ? $users->get($userId) : null;
 
+                $ip = isset($message['ip']) ? trim((string) $message['ip']) : '';
+                $location = isset($message['location']) ? trim((string) $message['location']) : '';
+
                 return array_merge($message, [
                     'user_id' => $userId,
                     'display_name' => $user?->name
                         ?? (isset($message['username']) ? (string) $message['username'] : null)
                         ?? ($userId === null ? 'Guest' : 'User #'.$userId),
                     'display_email' => $user?->email,
+                    'ip' => $ip !== '' ? $ip : null,
+                    'location' => $location !== '' ? $location : null,
                 ]);
             }, $room['messages']);
 
@@ -358,11 +363,15 @@ class ChatAudit extends Component
                         $displayName = (string) ($message['display_name'] ?? '');
                         $displayEmail = (string) ($message['display_email'] ?? '');
                         $username = (string) ($message['username'] ?? '');
+                        $ip = (string) ($message['ip'] ?? '');
+                        $location = (string) ($message['location'] ?? '');
 
                         if (str_contains(mb_strtolower($body), $needle)
                             || str_contains(mb_strtolower($displayName), $needle)
                             || str_contains(mb_strtolower($displayEmail), $needle)
-                            || str_contains(mb_strtolower($username), $needle)) {
+                            || str_contains(mb_strtolower($username), $needle)
+                            || str_contains(mb_strtolower($ip), $needle)
+                            || str_contains(mb_strtolower($location), $needle)) {
                             return true;
                         }
                     }
@@ -396,6 +405,8 @@ class ChatAudit extends Component
                         'user_id' => $message['user_id'] ?? null,
                         'display_name' => (string) ($message['display_name'] ?? 'Guest'),
                         'display_email' => $message['display_email'] ?? null,
+                        'ip' => $message['ip'] ?? null,
+                        'location' => $message['location'] ?? null,
                         'message' => (string) ($message['message'] ?? ''),
                         'timestamp' => isset($message['timestamp']) ? (string) $message['timestamp'] : null,
                     ];
@@ -409,6 +420,8 @@ class ChatAudit extends Component
                         (string) ($row['console_short_name'] ?? ''),
                         (string) ($row['display_name'] ?? ''),
                         (string) ($row['display_email'] ?? ''),
+                        (string) ($row['ip'] ?? ''),
+                        (string) ($row['location'] ?? ''),
                         (string) ($row['message'] ?? ''),
                         (string) ($row['room_key'] ?? ''),
                     ];

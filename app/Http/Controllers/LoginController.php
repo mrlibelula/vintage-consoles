@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\IpGeolocationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
@@ -38,18 +39,29 @@ class LoginController extends Controller
         // get oauth request back from provider ($driver) to authenticate user
         try {
             $providerUser = Socialite::driver($driver)->user();
-            // if this user doesn't exist, add them
-            // if they do, get the model from provider
-            // either way, authenticate the user into the app and redirect afterwards
-            $user = User::updateOrCreate([
+
+            $existing = User::query()->where('email', $providerUser->getEmail())->first();
+
+            if ($existing) {
+                $existing->fill([
+                    'name' => $providerUser->getName(),
+                ])->save();
+
+                Auth::login($existing, true);
+
+                return;
+            }
+
+            $ip = request()->ip();
+
+            $user = User::query()->create([
                 'email' => $providerUser->getEmail(),
-            ], [
                 'name' => $providerUser->getName(),
                 'password' => Hash::make(Str::random(8)),
+                'registered_ip' => $ip,
+                'registered_location' => app(IpGeolocationService::class)->lookup($ip),
             ]);
 
-            $user->save();
-    
             Auth::login($user, true);
 
         } catch(InvalidStateException $e) {

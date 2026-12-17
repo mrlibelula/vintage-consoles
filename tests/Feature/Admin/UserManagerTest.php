@@ -1,9 +1,12 @@
 <?php
 
+use App\Actions\Fortify\CreateNewUser;
 use App\Livewire\Admin\UserManager;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -57,6 +60,46 @@ describe('Access control', function () {
             ->assertSee('Registered Mar 15, 2024')
             ->assertSee('14:30');
     });
+
+    it('shows registration ip and location when present', function () {
+        $admin = userManagerAdmin();
+        $admin->forceFill([
+            'registered_ip' => '203.0.113.50',
+            'registered_location' => 'Caracas, Capital District, VE',
+        ])->save();
+
+        $this->actingAs($admin)->get('/admin/users')
+            ->assertOk()
+            ->assertSee('203.0.113.50')
+            ->assertSee('Caracas, Capital District, VE');
+    });
+});
+
+describe('Registration geolocation', function () {
+    it('captures ip and location when creating a fortify user', function () {
+        Http::fake([
+            'ipwho.is/*' => Http::response([
+                'success' => true,
+                'city' => 'Dallas',
+                'region' => 'Texas',
+                'country_code' => 'US',
+            ], 200),
+        ]);
+
+        $this->app->instance('request', Request::create('/', 'POST', server: [
+            'REMOTE_ADDR' => '8.8.8.8',
+        ]));
+
+        $user = app(CreateNewUser::class)->create([
+            'name' => 'Geo Player',
+            'email' => 'geo@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        expect($user->registered_ip)->toBe('8.8.8.8')
+            ->and($user->registered_location)->toBe('Dallas, Texas, US');
+    });
 });
 
 describe('User listing', function () {
@@ -79,6 +122,26 @@ describe('User listing', function () {
             ->set('roleFilter', 'admin')
             ->assertSee('Site Admin')
             ->assertDontSee('Player One');
+    });
+
+    it('filters by registered ip and location', function () {
+        $admin = userManagerAdmin();
+        $player = User::factory()->create([
+            'name' => 'Geo Player',
+            'email' => 'geoplayer@example.com',
+            'registered_ip' => '198.51.100.20',
+            'registered_location' => 'Bogotá, Cundinamarca, CO',
+        ]);
+        $player->assignRole('user');
+
+        Livewire::actingAs($admin)
+            ->test(UserManager::class)
+            ->set('search', '198.51.100')
+            ->assertSee('Geo Player')
+            ->assertDontSee('Site Admin')
+            ->set('search', 'Bogotá')
+            ->assertSee('Geo Player')
+            ->assertDontSee('Site Admin');
     });
 });
 

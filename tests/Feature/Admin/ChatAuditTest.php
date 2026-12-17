@@ -69,12 +69,16 @@ function seedChatRooms(): array
             'user_id' => $xivitent->id,
             'message' => 'Ready for stage 3?',
             'timestamp' => $yesterday,
+            'ip' => '203.0.113.10',
+            'location' => 'Caracas, Capital District, VE',
         ],
         [
             'id' => 2,
             'user_id' => $player->id,
             'message' => 'Boss fight time',
             'timestamp' => $today,
+            'ip' => '198.51.100.20',
+            'location' => 'Bogotá, Cundinamarca, CO',
         ],
     ]));
 
@@ -169,6 +173,24 @@ describe('Chat activity listing', function () {
             ->set('search', 'Yoshi')
             ->assertSee('Super Mario World')
             ->assertDontSee('Contra');
+    });
+
+    it('shows and filters by message ip and location', function () {
+        seedChatRooms();
+        $admin = chatAdmin();
+
+        Livewire::actingAs($admin)
+            ->test(ChatAudit::class)
+            ->call('setView', 'messages')
+            ->assertSee('Bogotá, Cundinamarca, CO')
+            ->assertSee('198.51.100.20')
+            ->assertSee('Caracas, Capital District, VE')
+            ->set('search', '203.0.113')
+            ->assertSee('Ready for stage 3?')
+            ->assertDontSee('Boss fight time')
+            ->set('search', 'Bogotá')
+            ->assertSee('Boss fight time')
+            ->assertDontSee('Ready for stage 3?');
     });
 
     it('filters by latest author name', function () {

@@ -30,6 +30,8 @@ class User extends Authenticatable
         'email',
         'password',
         'cursor_style',
+        'registered_ip',
+        'registered_location',
     ];
 
     /**

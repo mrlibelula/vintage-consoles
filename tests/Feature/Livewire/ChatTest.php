@@ -336,6 +336,47 @@ describe('Message Refresh Functionality', function () {
 });
 
 describe('Event Listeners', function () {
+    it('strips ip and location from loaded and dispatched messages', function () {
+        Storage::disk('data')->put('chat/1.1.json', json_encode([
+            [
+                'id' => 1,
+                'user_id' => 1,
+                'message' => 'Private fields stay on disk only',
+                'timestamp' => '2024-01-01 10:00:00',
+                'ip' => '203.0.113.10',
+                'location' => 'Caracas, Capital District, VE',
+            ],
+        ]));
+
+        $component = Livewire::test(Chat::class, [
+            'console_id' => 1,
+            'game' => getMockGameData(),
+        ]);
+
+        $loaded = $component->get('messages');
+        expect($loaded)->toHaveCount(1)
+            ->and(array_key_exists('ip', $loaded[0]))->toBeFalse()
+            ->and(array_key_exists('location', $loaded[0]))->toBeFalse()
+            ->and($loaded[0]['message'])->toBe('Private fields stay on disk only');
+
+        $component->call('updateChatMessages', [
+            [
+                'id' => 2,
+                'user_id' => 1,
+                'message' => 'From event',
+                'timestamp' => '2024-01-01 10:05:00',
+                'ip' => '198.51.100.20',
+                'location' => 'Bogotá, Cundinamarca, CO',
+            ],
+        ]);
+
+        $fromEvent = $component->get('messages');
+        expect($fromEvent)->toHaveCount(1)
+            ->and(array_key_exists('ip', $fromEvent[0]))->toBeFalse()
+            ->and(array_key_exists('location', $fromEvent[0]))->toBeFalse()
+            ->and($fromEvent[0]['message'])->toBe('From event');
+    });
+
     it('has updateChatMessages listener registered', function () {
         $component = Livewire::test(Chat::class, [
             'console_id' => 1,

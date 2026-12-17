@@ -23,7 +23,7 @@ class Chat extends Component
 
     public function updateChatMessages(array $messages)
     {
-        $this->messages = $messages;
+        $this->messages = $this->stripPrivateFields($messages);
     }
 
     public function loadMessages()
@@ -42,6 +42,7 @@ class Chat extends Component
                 $this->messages
             );
             $this->messages = Tool::sortByDate($this->messages, 'timestamp');
+            $this->messages = $this->stripPrivateFields($this->messages);
         } else {
             Storage::disk($disk)->put($file_name, '[]');
         }
@@ -125,5 +126,20 @@ class Chat extends Component
     public function render()
     {
         return view('livewire.chat');
+    }
+
+    /**
+     * Keep IP/location off the public Livewire payload (admin ChatAudit still reads disk).
+     *
+     * @param  array<int, array<string, mixed>>  $messages
+     * @return array<int, array<string, mixed>>
+     */
+    private function stripPrivateFields(array $messages): array
+    {
+        return array_map(function (array $message) {
+            unset($message['ip'], $message['location']);
+
+            return $message;
+        }, $messages);
     }
 }

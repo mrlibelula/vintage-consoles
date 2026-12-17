@@ -10,6 +10,7 @@ use App\Models\YoutubeVideoProgress;
 use App\Service\Tool;
 use App\Services\CheatSheetService;
 use App\Services\GameRepository;
+use App\Services\IpGeolocationService;
 use App\Services\TelegramService;
 use App\Support\GameIgdbPresenter;
 use Illuminate\Support\Facades\Storage;
@@ -189,6 +190,8 @@ class Play extends Component
         $userId = auth()->id();
         $timestamp = date('Y-m-d H:i:s');
         $messageId = $this->generateNewMessageId();
+        $ip = request()->ip() ?? '';
+        $location = app(IpGeolocationService::class)->lookup($ip);
 
         $messageObject = [
             'id' => $messageId,
@@ -196,7 +199,8 @@ class Play extends Component
             'user_color' => 'amber',
             'message' => $message,
             'timestamp' => $timestamp,
-            'ip' => '',
+            'ip' => $ip,
+            'location' => $location,
             'is_mobile' => false,
         ];
 
@@ -205,15 +209,29 @@ class Play extends Component
         $this->updateMessagesFile($messages);
         $messages = Tool::sortByDate($messages, 'timestamp');
         $messages = collect($messages)->take($this->take)->toArray();
-        $this->dispatch('updateChatMessages', $messages);
+        $this->dispatch('updateChatMessages', $this->stripPrivateChatFields($messages));
         $this->input = '';
 
         app(TelegramService::class)->notifyChatMessage(
             auth()->user(),
             $this->console,
             $this->game,
-            $message
+            $message,
+            $location
         );
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $messages
+     * @return array<int, array<string, mixed>>
+     */
+    private function stripPrivateChatFields(array $messages): array
+    {
+        return array_map(function (array $message) {
+            unset($message['ip'], $message['location']);
+
+            return $message;
+        }, $messages);
     }
 
     public function updateMessagesFile(array $messages): void
