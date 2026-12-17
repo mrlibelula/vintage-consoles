@@ -25,6 +25,8 @@
     </script>
     <script src="https://cdn.jsdelivr.net/npm/js-dos@8.3.20/dist/js-dos.js"></script>
     <script>
+        window.VintagePlayTelemetryConfig = @json($play_telemetry_config);
+        window.VintagePlayTelemetry?.boot?.();
 
         const bundleUrl = "{{ $game['rom'] }}";
         const jsDosPathPrefix = 'https://cdn.jsdelivr.net/npm/js-dos@8.3.20/dist/emulators/';
@@ -60,6 +62,7 @@
 
                 dosProps.setTheme("dark");
                 dosProps.setAutoStart(true);
+                window.VintagePlayTelemetry?.markBooted?.();
 
                 // Hide the universal loader when emulator starts
                 if (window.hideUniversalLoader) {

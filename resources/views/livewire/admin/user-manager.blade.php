@@ -1,5 +1,7 @@
 <x-container class="mt-6 sm:mt-10">
     <div class="max-w-5xl mx-auto">
+        <x-admin.back-link />
+
         <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <div class="flex items-center gap-x-3">

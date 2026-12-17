@@ -111,6 +111,13 @@ Route::get('/games/serve/{console}/{filename}', function ($console, $filename) {
     ]);
 })->withoutMiddleware(['web'])->name('game.serve');
 
+Route::middleware(['throttle:60,1'])->prefix('play-telemetry')->name('play-telemetry.')->group(function () {
+    Route::post('/sessions', [App\Http\Controllers\GamePlayTelemetryController::class, 'store'])
+        ->name('sessions.store');
+    Route::post('/sessions/{playToken}/heartbeat', [App\Http\Controllers\GamePlayTelemetryController::class, 'heartbeat'])
+        ->name('sessions.heartbeat');
+});
+
 Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
@@ -118,12 +125,14 @@ Route::middleware([
 ])->group(function () {
     // Admin routes - protected by admin middleware
     Route::middleware(['admin'])->group(function () {
+        Route::get('/admin', App\Livewire\Admin\AdminMenu::class)->name('admin.index');
         Route::get('/admin/games', App\Livewire\Admin\GameManager::class)->name('admin.games');
         Route::get('/admin/users', App\Livewire\Admin\UserManager::class)->name('admin.users');
         Route::get('/admin/fonts', App\Livewire\Admin\FontManager::class)->name('admin.fonts');
         Route::get('/admin/backup', App\Livewire\Admin\BackupManager::class)->name('admin.backup');
         Route::get('/admin/visitors', App\Livewire\Admin\VisitorAudit::class)->name('admin.visitors');
         Route::get('/admin/chats', App\Livewire\Admin\ChatAudit::class)->name('admin.chats');
+        Route::get('/admin/plays', App\Livewire\Admin\PlayAudit::class)->name('admin.plays');
     });
 });
 

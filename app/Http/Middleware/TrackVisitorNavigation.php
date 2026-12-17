@@ -70,7 +70,7 @@ class TrackVisitorNavigation
                 return false;
             }
 
-            if (str_starts_with($routeName, 'player-data.')) {
+            if (str_starts_with($routeName, 'player-data.') || str_starts_with($routeName, 'play-telemetry.')) {
                 return false;
             }
         }

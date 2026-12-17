@@ -1,5 +1,7 @@
 <x-container class="mt-6 sm:mt-10">
     <div class="max-w-7xl mx-auto">
+        <x-admin.back-link />
+
         <!-- Header -->
         <div class="mb-8">
             <h1 class="text-3xl text-cod-gray-900 dark:text-cod-gray-100">Game Manager</h1>

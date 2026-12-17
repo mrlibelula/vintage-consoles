@@ -12,6 +12,8 @@
     </style>
 
     <div class="max-w-5xl mx-auto">
+        <x-admin.back-link />
+
         <div class="mb-8">
             <h1 class="text-3xl text-cod-gray-900 dark:text-cod-gray-100">Font Manager</h1>
             <p class="mt-2 text-xl text-cod-gray-600 dark:text-cod-gray-400">Choose the global app font and install additional typefaces.</p>

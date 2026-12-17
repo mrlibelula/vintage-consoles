@@ -1,5 +1,7 @@
 <x-container class="mt-6 sm:mt-10">
     <div class="max-w-7xl mx-auto">
+        <x-admin.back-link />
+
         <div class="mb-8">
             <div class="flex items-center gap-x-3">
                 <x-pixelarticon

@@ -178,6 +178,8 @@
         console.log('[Vintage] EJS_core:', EJS_core);
 
         window.VintageSaveStateConfig = @json($save_state_config);
+        window.VintagePlayTelemetryConfig = @json($play_telemetry_config);
+        window.VintagePlayTelemetry?.boot?.();
         let emulatorJsLoaderStarted = false;
 
         // Fix 5: IndexedDB reset helper — clear EmulatorJS internal save storage.
@@ -352,6 +354,7 @@
         // Callback when emulator is ready and game starts
         EJS_onGameStart = function() {
             hideEmulatorJSLoader();
+            window.VintagePlayTelemetry?.markBooted?.();
         };
         
         // Fallback: Hide loader after emulator is ready (in case onGameStart doesn't fire)

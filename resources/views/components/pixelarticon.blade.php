@@ -107,6 +107,17 @@
         'script' => [
             'M16 19h2v2H4v-2h10v-2h2v2ZM6 15h8v2H4v2H2v-4h2V5h2v10ZM20 5h2v6h-2v8h-2V5H6V3h14v2Z',
         ],
+        'sliders' => [
+            'M3 6h10v2H3zm14 0h4v2h-4zM7 16h14v2H7zM3 16h2v2H3z',
+            'M13 4h2v6h-2zm-6 10h2v6H7z',
+        ],
+        'trophy' => [
+            'M8 2h8v2H8zM6 4h2v2H6zm10 0h2v2h-2zM4 6h2v4H4zm14 0h2v4h-2zM8 8h8v2H8zM6 12h2v2H6zm10 0h2v2h-2zM8 14h8v2H8zm2 2h4v2h-4zm-2 2h8v2H8z',
+            'M2 6h2v2H2zm18 0h2v2h-2z',
+        ],
+        'chart-bar' => [
+            'M3 20h18v2H3zM6 10h2v8H6zm5-6h2v14h-2zm5 4h2v10h-2z',
+        ],
         'resize-se' => [
             'M16 2h2v2h-2zM18 4h2v2h-2zM14 4h2v2h-2zM20 6h2v2h-2zM12 6h2v2h-2zM10 8h2v2h-2zM8 10h2v2h-2zM6 12h2v2h-2zM4 14h2v2h-2zM2 16h2v2h-2z',
         ],

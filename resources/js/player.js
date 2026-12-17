@@ -2,8 +2,11 @@ import { GamepadManager } from './emulation/GamepadManager'
 import { GamepadDebugOverlay } from './emulation/GamepadDebugOverlay'
 import { SaveStateManager } from './emulation/SaveStateManager'
 import { EMULATOR_JS_KEYS, JS_DOS_KEYS, KeyboardInputAdapter } from './emulation/keyboard'
+import { startPlaySessionTracker } from './emulation/PlaySessionTracker'
 
 let runningSession = null
+let playSessionTracker = null
+let lastGamepadSignature = ''
 
 function createAdapter(config = {}) {
     const target = config.target || document
@@ -22,6 +25,7 @@ export function startPlayerGamepad(config = {}) {
     const unsubscribe = manager.subscribe(payload => {
         adapter.update(payload.state, payload.previousState)
         debugOverlay.update(payload)
+        emitGamepadPlayInput(payload)
     })
 
     manager.start()
@@ -39,6 +43,53 @@ export function startPlayerGamepad(config = {}) {
     }
 
     return runningSession
+}
+
+function emitGamepadPlayInput(payload) {
+    const state = payload?.state
+    if (!state) {
+        return
+    }
+
+    const buttons = Array.isArray(state.buttons)
+        ? state.buttons.map((pressed) => (pressed ? '1' : '0')).join('')
+        : ''
+    const axes = Array.isArray(state.axes)
+        ? state.axes.map((value) => (Math.abs(Number(value) || 0) > 0.35 ? '1' : '0')).join('')
+        : ''
+    const signature = `${buttons}|${axes}`
+
+    if (signature === lastGamepadSignature) {
+        return
+    }
+
+    const hasActivity = signature.includes('1')
+    lastGamepadSignature = signature
+
+    if (!hasActivity) {
+        return
+    }
+
+    window.dispatchEvent(new CustomEvent('vintage-play-input:gamepad'))
+}
+
+function bootPlaySessionTracker() {
+    if (playSessionTracker || !window.VintagePlayTelemetryConfig) {
+        return
+    }
+
+    playSessionTracker = startPlaySessionTracker(window.VintagePlayTelemetryConfig)
+    window.VintagePlaySessionTracker = playSessionTracker
+}
+
+export function markPlaySessionBooted() {
+    bootPlaySessionTracker()
+    playSessionTracker?.markBooted()
+}
+
+window.VintagePlayTelemetry = {
+    boot: bootPlaySessionTracker,
+    markBooted: markPlaySessionBooted,
 }
 
 export function stopPlayerGamepad() {
@@ -76,6 +127,8 @@ window.dispatchEvent(new CustomEvent('vintage-gamepad:ready', {
 window.dispatchEvent(new CustomEvent('vintage-save-state:ready', {
     detail: window.VintageSaveStateManager,
 }))
+
+bootPlaySessionTracker()
 
 function vintageFullscreenTarget() {
     const stable = window.__vintageStableFullscreenRoot

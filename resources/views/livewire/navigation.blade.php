@@ -189,40 +189,10 @@
                         <div class="border-t border-cod-gray-200 dark:border-cod-gray-600"></div>
 
                         @if (Auth::user()->hasRole('admin'))
-                            <x-dropdown-link href="{{ route('admin.games') }}">
+                            <x-dropdown-link href="{{ route('admin.index') }}" wire:navigate>
                                 <span class="inline-flex items-center gap-x-2">
-                                    <x-pixelarticon name="gamepad" :size="20" />
-                                    {{ __('Game Manager') }}
-                                </span>
-                            </x-dropdown-link>
-                            <x-dropdown-link href="{{ route('admin.users') }}">
-                                <span class="inline-flex items-center gap-x-2">
-                                    <x-pixelarticon name="user" :size="20" />
-                                    {{ __('User Manager') }}
-                                </span>
-                            </x-dropdown-link>
-                            <x-dropdown-link href="{{ route('admin.fonts') }}">
-                                <span class="inline-flex items-center gap-x-2">
-                                    <x-pixelarticon name="font" :size="20" />
-                                    {{ __('Font Manager') }}
-                                </span>
-                            </x-dropdown-link>
-                            <x-dropdown-link href="{{ route('admin.backup') }}">
-                                <span class="inline-flex items-center gap-x-2">
-                                    <x-pixelarticon name="save" :size="20" />
-                                    {{ __('Backup / Restore') }}
-                                </span>
-                            </x-dropdown-link>
-                            <x-dropdown-link href="{{ route('admin.visitors') }}">
-                                <span class="inline-flex items-center gap-x-2">
-                                    <x-pixelarticon name="user" :size="20" />
-                                    {{ __('Visitor Audit') }}
-                                </span>
-                            </x-dropdown-link>
-                            <x-dropdown-link href="{{ route('admin.chats') }}">
-                                <span class="inline-flex items-center gap-x-2">
-                                    <x-pixelarticon name="message" :size="20" />
-                                    {{ __('Chat Activity') }}
+                                    <x-pixelarticon name="sliders" :size="20" />
+                                    {{ __('Admin Panel') }}
                                 </span>
                             </x-dropdown-link>
                         @endif
@@ -454,40 +424,10 @@
                 @if (Auth::user()->hasRole('admin'))
                     <div class="border-t border-cod-gray-200 dark:border-cod-gray-600"></div>
 
-                    <x-responsive-nav-link href="{{ route('admin.games') }}" :active="request()->routeIs('admin.games')">
+                    <x-responsive-nav-link href="{{ route('admin.index') }}" :active="request()->routeIs('admin.*')">
                         <span class="inline-flex items-center gap-x-2">
-                            <x-pixelarticon name="gamepad" :size="20" />
-                            {{ __('Game Manager') }}
-                        </span>
-                    </x-responsive-nav-link>
-                    <x-responsive-nav-link href="{{ route('admin.users') }}" :active="request()->routeIs('admin.users')">
-                        <span class="inline-flex items-center gap-x-2">
-                            <x-pixelarticon name="user" :size="20" />
-                            {{ __('User Manager') }}
-                        </span>
-                    </x-responsive-nav-link>
-                    <x-responsive-nav-link href="{{ route('admin.fonts') }}" :active="request()->routeIs('admin.fonts')">
-                        <span class="inline-flex items-center gap-x-2">
-                            <x-pixelarticon name="font" :size="20" />
-                            {{ __('Font Manager') }}
-                        </span>
-                    </x-responsive-nav-link>
-                    <x-responsive-nav-link href="{{ route('admin.backup') }}" :active="request()->routeIs('admin.backup')">
-                        <span class="inline-flex items-center gap-x-2">
-                            <x-pixelarticon name="save" :size="20" />
-                            {{ __('Backup / Restore') }}
-                        </span>
-                    </x-responsive-nav-link>
-                    <x-responsive-nav-link href="{{ route('admin.visitors') }}" :active="request()->routeIs('admin.visitors')">
-                        <span class="inline-flex items-center gap-x-2">
-                            <x-pixelarticon name="user" :size="20" />
-                            {{ __('Visitor Audit') }}
-                        </span>
-                    </x-responsive-nav-link>
-                    <x-responsive-nav-link href="{{ route('admin.chats') }}" :active="request()->routeIs('admin.chats')">
-                        <span class="inline-flex items-center gap-x-2">
-                            <x-pixelarticon name="message" :size="20" />
-                            {{ __('Chat Activity') }}
+                            <x-pixelarticon name="sliders" :size="20" />
+                            {{ __('Admin Panel') }}
                         </span>
                     </x-responsive-nav-link>
                 @endif
